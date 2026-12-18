@@ -192,7 +192,7 @@ public sealed class ImageCustomizationService(DismService dismService, CommandRu
 
         var name = Path.GetFileNameWithoutExtension(fileName);
         var extension = Path.GetExtension(fileName);
-        return Path.Combine(directory, $"{name}_{Guid.NewGuid():N[..8]}{extension}");
+        return Path.Combine(directory, $"{name}_{Guid.NewGuid().ToString("N")[..8]}{extension}");
     }
 
     private static string GetFontFamily(string fontPath)
