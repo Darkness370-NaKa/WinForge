@@ -76,9 +76,9 @@
   <main>
     <section class="hero wrap">
       <div>
-        <div class="eyebrow"><span class="dot"></span> ПРОЕКТ В РАЗРАБОТКЕ <span id="version">0.1.0</span></div>
+        <div class="eyebrow"><span class="dot"></span> ПРЕДВАРИТЕЛЬНАЯ ВЕРСИЯ <span id="version">0.2.0</span></div>
         <h1>Соберите Windows<br><span>по-своему.</span></h1>
-        <p class="lead">WinForge — понятная рабочая среда для подготовки собственных образов Windows. Обои, шрифты, драйверы, приложения и системные параметры — в одном проекте.</p>
+        <p class="lead">WinForge — рабочая среда для подготовки собственных образов Windows. Читайте редакции WIM/ESD, монтируйте образ через DISM, добавляйте драйверы, обои и шрифты, а затем собирайте загрузочный ISO.</p>
         <div class="actions">
           <a class="btn primary" id="download" href="https://github.com/Darkness370-NaKa/WinForge/releases/tag/nightly">↓ Скачать WinForge</a>
           <a class="btn secondary" href="https://github.com/Darkness370-NaKa/WinForge">Посмотреть на GitHub ↗</a>
@@ -105,15 +105,15 @@
     <section class="section wrap" id="features">
       <div class="section-head"><h2>Всё начинается с проекта</h2><p>Не перегруженный техническими терминами интерфейс, который постепенно ведёт от исходного ISO к готовому образу Windows.</p></div>
       <div class="features">
-        <article class="feature"><div class="feature-icon">▧</div><h3>ISO и образы</h3><p>Выбор исходного ISO, просмотр редакций Windows и подготовка рабочей копии для обслуживания.</p></article>
-        <article class="feature"><div class="feature-icon">✧</div><h3>Персонализация</h3><p>Соберите обои, пользовательские шрифты, темы и визуальные элементы в одном профиле.</p></article>
+        <article class="feature"><div class="feature-icon">▧</div><h3>ISO и образы</h3><p>Чтение редакций WIM/ESD, создание рабочей копии ISO, монтирование и сохранение WIM через DISM.</p></article>
+        <article class="feature"><div class="feature-icon">✧</div><h3>Персонализация</h3><p>Копирование обоев в образ, назначение фона профилю Default, установка TTF/OTF и регистрация шрифтов в офлайн-реестре.</p></article>
         <article class="feature"><div class="feature-icon">⚙</div><h3>Системные настройки</h3><p>Управляйте будущими настройками образа с понятными описаниями и предупреждениями.</p></article>
-        <article class="feature"><div class="feature-icon">▦</div><h3>Программы и драйверы</h3><p>Подготовьте набор установщиков и INF-драйверов для последующей интеграции.</p></article>
+        <article class="feature"><div class="feature-icon">▦</div><h3>Программы и драйверы</h3><p>Добавляйте INF-драйверы в смонтированный WIM с помощью встроенного DISM. Установщики EXE/MSI пока хранятся в профиле для будущего этапа.</p></article>
         <article class="feature"><div class="feature-icon">✓</div><h3>Сохранение проекта</h3><p>Сохраняйте профиль в файл и возвращайтесь к своей конфигурации позже.</p></article>
-        <article class="feature"><div class="feature-icon">↗</div><h3>Portable EXE</h3><p>Получайте автономную Windows x64-сборку приложения через GitHub Actions.</p></article>
+        <article class="feature"><div class="feature-icon">↗</div><h3>Portable EXE</h3><p>Скачивайте автономную Windows x64-сборку приложения из GitHub Releases. Каждый push в main обновляет preview-релиз.</p></article>
       </div>
     </section>
-    <div class="notice wrap"><span>ⓘ</span><div><strong>Текущий этап разработки.</strong> Версия 0.1.0 создаёт и сохраняет профиль проекта: выбранные ISO, обои, шрифты, установщики, драйверы и параметры. Интеграция DISM и фактическое изменение ISO ещё не реализованы. WinForge не отключает защиту установленной системы.</div></div>
+    <div class="notice wrap"><span>ⓘ</span><div><strong>Текущий этап разработки.</strong> Версия 0.2.0 уже умеет читать редакции WIM/ESD, подготавливать рабочую копию ISO, монтировать выбранный WIM, интегрировать INF-драйверы, обои и шрифты, сохранять изменения и собирать загрузочный ISO при установленном Windows ADK. Автоматическая установка EXE/MSI и системные твики пока остаются следующими этапами.</div></div>
   </main>
   <footer class="wrap"><span>© 2026 WinForge Project · Open development</span><span>Windows 10/11 · x64 · Portable</span></footer>
   <script>
