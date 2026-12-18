@@ -354,11 +354,11 @@
                         <Border Style="{StaticResource CardStyle}" Margin="0,16,0,16">
                             <StackPanel>
                                 <TextBlock Text="Встроенные приложения Windows (Appx)" FontSize="18" FontWeight="Bold"/>
-                                <TextBlock Text="Просмотрите provisioned Appx-пакеты выбранного офлайн-образа. Отмеченные пакеты удаляются только из смонтированного WIM; текущая установленная Windows не затрагивается."
+                                <TextBlock Text="Просмотрите provisioned Appx-пакеты выбранного офлайн-образа. Снятие предустановки не позволяет регистрировать пакет для новых профилей. Уже существующие профили, в которых приложение зарегистрировано, сохранят его: их удаление требует отдельной per-user операции, которую WinForge пока не выполняет."
                                            FontSize="11" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" LineHeight="17" Margin="0,5,0,14"/>
                                 <WrapPanel>
                                     <Button x:Name="RefreshAppxPackagesButton" Style="{StaticResource SecondaryButton}" Content="Сканировать Appx" Click="RefreshAppxPackages_Click" Margin="0,0,8,8"/>
-                                    <Button x:Name="RemoveAppxPackagesButton" Style="{StaticResource PrimaryButton}" Content="Удалить отмеченные" Click="RemoveSelectedAppxPackages_Click" Margin="0,0,8,8"/>
+                                    <Button x:Name="RemoveAppxPackagesButton" Style="{StaticResource PrimaryButton}" Content="Снять предустановку" Click="RemoveSelectedAppxPackages_Click" Margin="0,0,8,8"/>
                                 </WrapPanel>
                                 <DataGrid x:Name="ProvisionedAppxGrid" AutoGenerateColumns="False" CanUserAddRows="False"
                                           CanUserDeleteRows="False" IsReadOnly="False" SelectionMode="Extended"
@@ -374,7 +374,7 @@
                                 <TextBlock x:Name="AppxPackagesSummary" Text="Сначала смонтируйте WIM и выполните сканирование."
                                            FontSize="10" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,9,0,0"/>
                                 <Border Background="{DynamicResource AppBackground}" CornerRadius="10" Padding="12" Margin="0,12,0,0">
-                                    <TextBlock Text="Важно: не удаляйте системные framework/resource-пакеты, если не уверены в их назначении. Удаление может повлиять на Store, зависимости UWP-приложений, мультимедиа и функции Windows. WinForge не отмечает пакеты автоматически."
+                                    <TextBlock Text="Важно: не удаляйте системные framework/resource-пакеты, если не уверены в их назначении. Снятие предустановки запрещает автоматическую регистрацию для новых пользователей, но не удаляет приложение из уже существующих профилей. Операция может повлиять на Store, зависимости UWP-приложений, мультимедиа и функции Windows. WinForge ничего не отмечает автоматически."
                                                FontSize="10" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" LineHeight="17"/>
                                 </Border>
                             </StackPanel>
