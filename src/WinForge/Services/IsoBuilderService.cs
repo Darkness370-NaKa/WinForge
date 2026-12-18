@@ -29,6 +29,10 @@ public sealed class IsoBuilderService(CommandRunner runner)
             throw new FileNotFoundException("В исходном установочном носителе не найдены BIOS/UEFI загрузочные файлы.");
 
         var fullOutput = Path.GetFullPath(outputIso);
+        if (!string.IsNullOrWhiteSpace(workspace.SourceIsoPath) &&
+            string.Equals(fullOutput, Path.GetFullPath(workspace.SourceIsoPath), StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Нельзя перезаписывать исходный ISO. Выберите другой файл назначения.");
+
         var fullWorkspace = Path.GetFullPath(workspace.IsoRootPath) + Path.DirectorySeparatorChar;
         if (fullOutput.StartsWith(fullWorkspace, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("Сохраняйте итоговый ISO за пределами рабочей папки исходного установочного носителя.");
