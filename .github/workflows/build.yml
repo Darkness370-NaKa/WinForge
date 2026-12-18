@@ -69,6 +69,19 @@ jobs:
             gh release create $tag WinForge-win-x64.zip --title "WinForge $tag" --generate-notes --verify-tag
           }
 
+      - name: Publish latest preview release
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view nightly --json tagName 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload nightly WinForge-win-x64.zip --clobber
+          } else {
+            gh release create nightly WinForge-win-x64.zip --title "WinForge Nightly" --notes "Автоматическая предварительная сборка из ветки main. Может содержать незавершённые функции." --prerelease
+          }
+
   pages:
     name: Deploy GitHub Pages
     runs-on: ubuntu-latest
@@ -86,6 +99,8 @@ jobs:
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
+        with:
+          enablement: true
 
       - name: Upload website
         uses: actions/upload-pages-artifact@v3
