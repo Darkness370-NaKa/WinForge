@@ -203,8 +203,11 @@ public partial class MainWindow : Window
             _workspace = await _workspaceService.PrepareAndMountAsync(
                 _profile.SourceIso, selected, Log);
             _provisionedAppxPackages = [];
+            _optionalFeatures = [];
             ProvisionedAppxGrid.ItemsSource = null;
+            OptionalFeaturesGrid.ItemsSource = null;
             AppxPackagesSummary.Text = "Выполните сканирование, чтобы прочитать Appx-пакеты этого образа.";
+            OptionalFeaturesSummary.Text = "Выполните сканирование, чтобы прочитать компоненты Windows.";
 
             _profile.WorkspacePath = _workspace.RootPath;
             _profile.WorkspaceImageName = _workspace.SelectedImageName;
@@ -387,9 +390,24 @@ public partial class MainWindow : Window
                 await _postInstallService.RemoveGeneratedAsync(_workspace, Log);
 
             await _isoBuilderService.BuildAsync(_workspace, dialog.FileName, Log);
-            BuildReadinessText.Text = $"Готово: {dialog.FileName}";
-            MessageBox.Show(this, $"Загрузочный ISO создан:\n{dialog.FileName}",
-                "Сборка завершена", MessageBoxButton.OK, MessageBoxImage.Information);
+            BuildReadinessText.Text = $"ISO создан: {dialog.FileName}";
+
+            try
+            {
+                var verification = await _isoVerificationService.VerifyAsync(dialog.FileName, Log);
+                BuildValidationText.Text = verification;
+                BuildReadinessText.Text = $"ISO создан и прошёл проверку: {dialog.FileName}";
+                MessageBox.Show(this, $"Загрузочный ISO создан и проверен:\n{verification}",
+                    "Сборка завершена", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception verificationError)
+            {
+                BuildValidationText.Text = $"ISO создан, но проверка не пройдена: {verificationError.Message}";
+                Log($"ISO создан, но его проверка завершилась ошибкой: {verificationError.Message}");
+                MessageBox.Show(this,
+                    $"ISO создан, но проверка содержимого не пройдена. Сам файл сохранён по указанному пути.\n\n{verificationError.Message}",
+                    "Проверка ISO", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
         });
     }
 
@@ -466,7 +484,9 @@ public partial class MainWindow : Window
         {
             ScanIsoButton, PrepareWorkspaceButton, ApplyDriversButton,
             ApplyPersonalizationButton, ApplyTweaksButton, CommitImageButton, DiscardImageButton,
-            RefreshAppxPackagesButton, RemoveAppxPackagesButton, ValidateBuildButton, BuildIsoButton
+            RefreshAppxPackagesButton, RemoveAppxPackagesButton,
+            RefreshOptionalFeaturesButton, EnableSelectedOptionalFeaturesButton, DisableSelectedOptionalFeaturesButton,
+            ValidateBuildButton, BuildIsoButton, VerifyIsoButton
         };
 
         foreach (var control in controls)
@@ -494,6 +514,10 @@ public partial class MainWindow : Window
             _provisionedAppxPackages = [];
             ProvisionedAppxGrid.ItemsSource = null;
             AppxPackagesSummary.Text = "Сначала смонтируйте WIM и выполните сканирование.";
+            _optionalFeatures = [];
+            OptionalFeaturesGrid.ItemsSource = null;
+            OptionalFeaturesSummary.Text = "Сначала смонтируйте WIM и выполните сканирование компонентов.";
+            VerifyIsoButton.IsEnabled = !_busy;
             ImageWorkspaceStatusText.Text = "Рабочий образ пока не подготовлен.";
             ImageWorkspacePathText.Text = "Папка проекта появится после монтирования.";
             BuildReadinessText.Text = "Выберите ISO, прочитайте редакции, создайте рабочую копию и сохраните WIM.";
@@ -519,7 +543,11 @@ public partial class MainWindow : Window
             ApplyTweaksButton.IsEnabled = !_busy;
             RefreshAppxPackagesButton.IsEnabled = !_busy;
             RemoveAppxPackagesButton.IsEnabled = !_busy && _provisionedAppxPackages.Count > 0;
+            RefreshOptionalFeaturesButton.IsEnabled = !_busy;
+            EnableSelectedOptionalFeaturesButton.IsEnabled = !_busy && _optionalFeatures.Count > 0;
+            DisableSelectedOptionalFeaturesButton.IsEnabled = !_busy && _optionalFeatures.Count > 0;
             ValidateBuildButton.IsEnabled = false;
+            VerifyIsoButton.IsEnabled = !_busy;
             CommitImageButton.IsEnabled = !_busy;
             DiscardImageButton.IsEnabled = !_busy;
             BuildIsoButton.IsEnabled = false;
@@ -529,6 +557,9 @@ public partial class MainWindow : Window
             _provisionedAppxPackages = [];
             ProvisionedAppxGrid.ItemsSource = null;
             AppxPackagesSummary.Text = "Смонтируйте WIM и выполните сканирование Appx.";
+            _optionalFeatures = [];
+            OptionalFeaturesGrid.ItemsSource = null;
+            OptionalFeaturesSummary.Text = "Смонтируйте WIM и выполните сканирование компонентов.";
             ImageWorkspaceStatusText.Text = $"WIM готов к сборке: {_workspace.SelectedImageName}";
             BuildReadinessText.Text = "Рабочий WIM сохранён. Установите Windows ADK (Deployment Tools), если oscdimg.exe ещё не установлен, и создайте ISO.";
             ApplyDriversButton.IsEnabled = false;
@@ -536,7 +567,11 @@ public partial class MainWindow : Window
             ApplyTweaksButton.IsEnabled = false;
             RefreshAppxPackagesButton.IsEnabled = false;
             RemoveAppxPackagesButton.IsEnabled = false;
+            RefreshOptionalFeaturesButton.IsEnabled = false;
+            EnableSelectedOptionalFeaturesButton.IsEnabled = false;
+            DisableSelectedOptionalFeaturesButton.IsEnabled = false;
             ValidateBuildButton.IsEnabled = !_busy;
+            VerifyIsoButton.IsEnabled = !_busy;
             CommitImageButton.IsEnabled = false;
             DiscardImageButton.IsEnabled = false;
             BuildIsoButton.IsEnabled = !_busy;
@@ -1068,6 +1103,8 @@ public partial class MainWindow : Window
             Compare("Драйверы", DriverList(left), DriverList(right));
             Compare("Установщики", InstallerList(left), InstallerList(right));
             Compare("Удалённые Appx", FileList(left.RemovedAppxPackages), FileList(right.RemovedAppxPackages));
+            Compare("Отключённые компоненты", FileList(left.DisabledOptionalFeatures), FileList(right.DisabledOptionalFeatures));
+            Compare("Включённые компоненты", FileList(left.EnabledOptionalFeatures), FileList(right.EnabledOptionalFeatures));
             Compare("Системные настройки", TweakList(left), TweakList(right));
 
             var report = differences.Count == 0
@@ -1164,8 +1201,11 @@ public partial class MainWindow : Window
             _projectFilePath = dialog.FileName;
             _workspace = null;
             _provisionedAppxPackages = [];
+            _optionalFeatures = [];
             ProvisionedAppxGrid.ItemsSource = null;
+            OptionalFeaturesGrid.ItemsSource = null;
             AppxPackagesSummary.Text = "Выполните сканирование, чтобы прочитать Appx-пакеты этого образа.";
+            OptionalFeaturesSummary.Text = "Выполните сканирование, чтобы прочитать компоненты Windows.";
 
             if (!string.IsNullOrWhiteSpace(_profile.WorkspacePath) && Directory.Exists(_profile.WorkspacePath))
             {
@@ -1217,6 +1257,8 @@ public partial class MainWindow : Window
         }
         _profile.Drivers = source.Drivers ?? [];
         _profile.RemovedAppxPackages = source.RemovedAppxPackages ?? [];
+        _profile.DisabledOptionalFeatures = source.DisabledOptionalFeatures ?? [];
+        _profile.EnabledOptionalFeatures = source.EnabledOptionalFeatures ?? [];
         _profile.DisableFirewall = source.DisableFirewall;
         _profile.DisableDefender = source.DisableDefender;
         _profile.ShowFileExtensions = source.ShowFileExtensions;
@@ -1293,7 +1335,7 @@ public partial class MainWindow : Window
     private void About_Click(object sender, RoutedEventArgs e)
     {
         MessageBox.Show(this,
-            "WinForge 0.4.0\n\nИнструмент для подготовки собственных образов Windows.\n\nПоддерживаются WIM/ESD, рекурсивная интеграция INF-драйверов, управление provisioned Appx в офлайн-образе, обои, шрифты, офлайн-настройки реестра, автоматическая установка EXE/MSI через $OEM$, сравнение профилей и предсборочная проверка загрузочного ISO.",
+            "WinForge 0.5.0\n\nИнструмент для подготовки собственных образов Windows.\n\nПоддерживаются WIM/ESD, рекурсивная интеграция INF-драйверов, анализ Appx-зависимостей и безопасное снятие provisioning, управление optional features, обои, шрифты, офлайн-настройки реестра, автоматическая установка EXE/MSI через $OEM$, сравнение профилей и проверка готового ISO через read-only mount и DISM.",
             "О WinForge", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
@@ -1320,6 +1362,8 @@ public sealed class ProjectProfile
     public List<InstallerPackage> InstallerPackages { get; set; } = [];
     public List<string> Drivers { get; set; } = [];
     public List<string> RemovedAppxPackages { get; set; } = [];
+    public List<string> DisabledOptionalFeatures { get; set; } = [];
+    public List<string> EnabledOptionalFeatures { get; set; } = [];
     public string? WorkspacePath { get; set; }
     public string? WorkspaceImageName { get; set; }
     public int? WorkspaceImageIndex { get; set; }
