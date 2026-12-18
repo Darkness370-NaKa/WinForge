@@ -33,7 +33,7 @@ public sealed class ImageWorkspaceService(IsoService isoService, DismService dis
             var sourceImage = IsoService.FindInstallImage(mountedDrive);
 
             log?.Invoke("Создание рабочей копии файлов установочного носителя. Исходный ISO останется без изменений.");
-            IsoService.CopyDirectoryContents(mountedDrive, isoRoot, log);
+            await IsoService.CopyDirectoryContentsAsync(mountedDrive, isoRoot, log, cancellationToken);
 
             var stagedSources = Path.Combine(isoRoot, "sources");
             var stagedImage = Path.Combine(stagedSources, "install.wim");
