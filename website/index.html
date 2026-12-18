@@ -80,10 +80,10 @@
         <h1>Соберите Windows<br><span>по-своему.</span></h1>
         <p class="lead">WinForge — понятная рабочая среда для подготовки собственных образов Windows. Обои, шрифты, драйверы, приложения и системные параметры — в одном проекте.</p>
         <div class="actions">
-          <a class="btn primary" id="download" href="https://github.com/Darkness370-NaKa/WinForge/releases/latest">↓ Скачать WinForge</a>
+          <a class="btn primary" id="download" href="https://github.com/Darkness370-NaKa/WinForge/releases/tag/nightly">↓ Скачать WinForge</a>
           <a class="btn secondary" href="https://github.com/Darkness370-NaKa/WinForge">Посмотреть на GitHub ↗</a>
         </div>
-        <div class="micro" id="release-note">Portable-сборка для Windows x64 появится в разделе релизов.</div>
+        <div class="micro" id="release-note">Последняя предварительная portable-сборка для Windows x64 будет доступна после завершения CI.</div>
       </div>
       <div class="mock-wrap" aria-label="Предварительный вид приложения WinForge">
         <div class="glow"></div>
@@ -117,16 +117,16 @@
   </main>
   <footer class="wrap"><span>© 2026 WinForge Project · Open development</span><span>Windows 10/11 · x64 · Portable</span></footer>
   <script>
-    fetch("https://api.github.com/repos/Darkness370-NaKa/WinForge/releases/latest", {headers:{"Accept":"application/vnd.github+json"}})
+    fetch("https://api.github.com/repos/Darkness370-NaKa/WinForge/releases/tags/nightly", {headers:{"Accept":"application/vnd.github+json"}})
       .then(r => { if (!r.ok) throw new Error("No release yet"); return r.json(); })
       .then(release => {
         const asset = (release.assets || []).find(a => a.name === "WinForge-win-x64.zip");
         document.getElementById("version").textContent = release.tag_name || "latest";
         if (asset) {
           document.getElementById("download").href = asset.browser_download_url;
-          document.getElementById("release-note").textContent = "Последний релиз: " + release.tag_name + " · Windows x64 · Portable ZIP";
+          document.getElementById("release-note").textContent = "Последняя предварительная сборка: " + release.tag_name + " · Windows x64 · Portable ZIP";
         } else {
-          document.getElementById("release-note").textContent = "Релиз найден, но portable-архив пока не прикреплён.";
+          document.getElementById("release-note").textContent = "Предварительный релиз найден, но portable-архив пока не прикреплён.";
         }
       })
       .catch(() => {});
