@@ -30,7 +30,7 @@ public sealed class IsoService(CommandRunner runner)
             throw new InvalidOperationException(
                 $"Не удалось определить букву подключённого ISO.{Environment.NewLine}{result.CombinedOutput}");
 
-        return $"{match.Groups[1].Value}:\";
+        return $"{match.Groups[1].Value}:\\";
     }
 
     public async Task DismountIsoAsync(
