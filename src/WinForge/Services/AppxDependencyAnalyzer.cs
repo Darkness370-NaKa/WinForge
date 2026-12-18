@@ -162,7 +162,7 @@ public sealed class AppxDependencyAnalyzer
 
                 var properties = document.Descendants().FirstOrDefault(x => x.Name.LocalName == "Properties");
                 var framework = ReadBoolean(properties, "Framework");
-                var manifestResourceId = identity.Attribute("ResourceId")?.Value;
+                var manifestResourceId = identity!.Attribute("ResourceId")?.Value;
                 var resourcePackage = ReadBoolean(properties, "ResourcePackage")
                     || (!string.IsNullOrWhiteSpace(manifestResourceId)
                         && !manifestResourceId.Equals("~", StringComparison.OrdinalIgnoreCase));
