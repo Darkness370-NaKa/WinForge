@@ -198,11 +198,50 @@
                                 </StackPanel>
                             </StackPanel>
                         </Border>
+                        <Border Style="{StaticResource CardStyle}" Margin="0,0,0,16">
+                            <StackPanel>
+                                <TextBlock Text="Редакции Windows в образе" FontSize="17" FontWeight="Bold"/>
+                                <TextBlock Text="WinForge подключит ISO, прочитает install.wim / install.esd и покажет доступные редакции."
+                                           FontSize="11" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,5,0,14"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <Button x:Name="ScanIsoButton" Style="{StaticResource PrimaryButton}" Content="Прочитать редакции" Click="ScanIso_Click"/>
+                                    <ComboBox x:Name="AvailableImagesComboBox" MinWidth="280" Height="38" Margin="10,0,0,0"
+                                              VerticalContentAlignment="Center" DisplayMemberPath="DisplayName"/>
+                                </StackPanel>
+                                <TextBlock x:Name="ImageScanInfoText" Text="Сначала выберите ISO и прочитайте список редакций."
+                                           FontSize="11" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,12,0,0"/>
+                                <Button x:Name="PrepareWorkspaceButton" Style="{StaticResource SecondaryButton}"
+                                        Content="Создать рабочую копию и смонтировать" Click="PrepareWorkspace_Click"
+                                        HorizontalAlignment="Left" Margin="0,14,0,0"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource CardStyle}" Margin="0,0,0,16">
+                            <StackPanel>
+                                <TextBlock Text="Рабочий образ" FontSize="17" FontWeight="Bold"/>
+                                <TextBlock x:Name="ImageWorkspaceStatusText" Text="Рабочий образ пока не подготовлен."
+                                           FontSize="12" FontWeight="SemiBold" Margin="0,8,0,5"/>
+                                <TextBlock x:Name="ImageWorkspacePathText" Text="Папка проекта появится после монтирования."
+                                           FontSize="10" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"/>
+                                <WrapPanel Margin="0,14,0,0">
+                                    <Button x:Name="ApplyDriversButton" Style="{StaticResource SecondaryButton}" Content="Интегрировать драйверы"
+                                            Click="ApplyDrivers_Click" Margin="0,0,8,8"/>
+                                    <Button x:Name="ApplyPersonalizationButton" Style="{StaticResource SecondaryButton}" Content="Применить обои и шрифты"
+                                            Click="ApplyPersonalization_Click" Margin="0,0,8,8"/>
+                                    <Button x:Name="CommitImageButton" Style="{StaticResource PrimaryButton}" Content="Сохранить WIM"
+                                            Click="CommitImage_Click" Margin="0,0,8,8"/>
+                                    <Button x:Name="DiscardImageButton" Style="{StaticResource SecondaryButton}" Content="Отменить монтаж"
+                                            Click="DiscardImage_Click" Margin="0,0,8,8"/>
+                                </WrapPanel>
+                                <TextBlock Text="Файлы и драйверы добавляются только в рабочую копию. Исходный ISO не изменяется."
+                                           FontSize="10" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                            </StackPanel>
+                        </Border>
                         <Border Style="{StaticResource CardStyle}">
                             <StackPanel>
-                                <TextBlock Text="Следующий этап" FontSize="16" FontWeight="Bold"/>
-                                <TextBlock Text="В следующем обновлении здесь появятся сведения о редакциях Windows внутри install.wim / install.esd, индексах образов и рабочем каталоге DISM."
-                                           FontSize="12" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" LineHeight="19" Margin="0,8,0,0"/>
+                                <TextBlock Text="Журнал операций" FontSize="16" FontWeight="Bold"/>
+                                <ListBox x:Name="OperationLogList" Height="160" Margin="0,10,0,0"
+                                         BorderThickness="0" Background="{DynamicResource AppBackground}"
+                                         FontSize="10" Padding="6" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -298,19 +337,20 @@
                     <StackPanel>
                         <Border Style="{StaticResource CardStyle}" Margin="0,0,0,16">
                             <StackPanel>
-                                <TextBlock Text="Сборка ISO" FontSize="20" FontWeight="Bold"/>
-                                <TextBlock Text="Здесь будет мастер проверки проекта и создания загрузочного ISO."
-                                           FontSize="12" Foreground="{DynamicResource MutedBrush}" Margin="0,6,0,18"/>
+                                <TextBlock Text="Готовый установочный ISO" FontSize="20" FontWeight="Bold"/>
+                                <TextBlock Text="После сохранения смонтированного WIM WinForge соберёт загрузочный ISO с BIOS и UEFI-загрузкой."
+                                           FontSize="12" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,6,0,18"/>
                                 <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="12" Padding="17">
                                     <StackPanel>
-                                        <TextBlock Text="ДВИЖОК СБОРКИ — СЛЕДУЮЩИЙ ЭТАП" FontSize="10" FontWeight="Bold"
-                                                   Foreground="#4F46E5"/>
-                                        <TextBlock Text="Профиль проекта уже можно сохранять. Интеграция DISM, применение параметров к копии образа и создание ISO будут добавлены после проверки основы приложения."
+                                        <TextBlock Text="ТРЕБУЕТСЯ WINDOWS ADK" FontSize="10" FontWeight="Bold" Foreground="#4F46E5"/>
+                                        <TextBlock Text="Для создания ISO используется oscdimg.exe из компонента Deployment Tools. Само обслуживание WIM выполняется встроенным DISM Windows."
                                                    FontSize="12" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap" LineHeight="19" Margin="0,9,0,0"/>
                                     </StackPanel>
                                 </Border>
-                                <TextBlock Text="До запуска сборки программа должна проверять свободное место, доступность DISM, целостность исходного ISO и резервную копию рабочего каталога."
+                                <TextBlock x:Name="BuildReadinessText" Text="Сначала выберите ISO, подготовьте рабочую копию, внесите изменения и сохраните WIM."
                                            FontSize="11" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" LineHeight="18" Margin="0,16,0,0"/>
+                                <Button x:Name="BuildIsoButton" Style="{StaticResource PrimaryButton}" Content="Создать загрузочный ISO"
+                                        Click="BuildIso_Click" HorizontalAlignment="Left" Margin="0,16,0,0"/>
                             </StackPanel>
                         </Border>
                     </StackPanel>
