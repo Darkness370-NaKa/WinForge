@@ -1,0 +1,16 @@
+# Build output
+**/bin/
+**/obj/
+publish/
+artifacts/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Visual Studio
+.vs/
+.idea/
+
+# Local project data
+*.wfp.json
