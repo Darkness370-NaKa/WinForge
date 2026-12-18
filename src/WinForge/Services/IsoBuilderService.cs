@@ -38,29 +38,40 @@ public sealed class IsoBuilderService(CommandRunner runner)
             throw new InvalidOperationException("Сохраняйте итоговый ISO за пределами рабочей папки исходного установочного носителя.");
 
         Directory.CreateDirectory(Path.GetDirectoryName(fullOutput)!);
-        if (File.Exists(fullOutput))
-            File.Delete(fullOutput);
+        var temporaryOutput = fullOutput + ".winforge-tmp";
+        if (File.Exists(temporaryOutput))
+            File.Delete(temporaryOutput);
 
         var bootData = $"2#p0,e,b{biosBoot}#pEF,e,b{uefiBoot}";
         log?.Invoke("Создание загрузочного ISO (BIOS + UEFI) через oscdimg...");
 
-        var result = await runner.RunAsync(oscdimg,
-        [
-            "-m",
-            "-o",
-            "-u2",
-            "-udfver102",
-            "-lWINFORGE",
-            $"-bootdata:{bootData}",
-            workspace.IsoRootPath,
-            fullOutput
-        ], cancellationToken: cancellationToken);
+        try
+        {
+            var result = await runner.RunAsync(oscdimg,
+            [
+                "-m",
+                "-o",
+                "-u2",
+                "-udfver102",
+                "-lWINFORGE",
+                $"-bootdata:{bootData}",
+                workspace.IsoRootPath,
+                temporaryOutput
+            ], cancellationToken: cancellationToken);
 
-        result.EnsureSuccess("Создание ISO через oscdimg");
-        if (!File.Exists(fullOutput))
-            throw new InvalidOperationException("oscdimg завершился без ошибки, но выходной ISO не найден.");
+            result.EnsureSuccess("Создание ISO через oscdimg");
+            if (!File.Exists(temporaryOutput))
+                throw new InvalidOperationException("oscdimg завершился без ошибки, но выходной ISO не найден.");
 
-        log?.Invoke($"ISO успешно создан: {fullOutput} ({new FileInfo(fullOutput).Length:N0} байт)");
+            File.Move(temporaryOutput, fullOutput, overwrite: true);
+            log?.Invoke($"ISO успешно создан: {fullOutput} ({new FileInfo(fullOutput).Length:N0} байт)");
+        }
+        catch
+        {
+            if (File.Exists(temporaryOutput))
+                File.Delete(temporaryOutput);
+            throw;
+        }
     }
 
     private static string? FindOscdimg()
