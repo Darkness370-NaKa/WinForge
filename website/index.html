@@ -171,8 +171,8 @@
       .then(release => {
         const asset = (release.assets || []).find(a => a.name === "WinForge-win-x64.zip");
         const body = release.body || "";
-        const versionMatch = body.match(/^WinForge version:\\s*(\\d+\\.\\d+\\.\\d+(?:\\.\\d+)?)/mi);
-        const commitMatch = body.match(/^Commit:\\s*([0-9a-f]{7,40})/mi);
+        const versionMatch = body.match(/^WinForge version:\s*(\d+\.\d+\.\d+(?:\.\d+)?)/mi);
+        const commitMatch = body.match(/^Commit:\s*([0-9a-f]{7,40})/mi);
         const buildLabel = versionMatch
           ? versionMatch[1] + (commitMatch ? " (" + commitMatch[1].slice(0, 7) + ")" : "")
           : release.tag_name;
