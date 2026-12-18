@@ -3,75 +3,86 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f5f7fb">
+  <meta name="theme-color" content="#f4f6fb" id="theme-color-meta">
   <meta name="description" content="WinForge — дружелюбная рабочая среда для подготовки собственных образов Windows.">
   <title>WinForge — соберите свою Windows</title>
   <style>
-    :root{color-scheme:light;--bg:#f4f6fb;--paper:#fff;--ink:#202638;--muted:#6d768a;--line:#e4e8f0;--accent:#4f46e5;--accent2:#7068f3;--soft:#efefff}
+    :root{color-scheme:light;--bg:#f4f6fb;--paper:#fff;--paper-soft:#f8f9fd;--ink:#202638;--muted:#737d91;--line:#e5e9f1;--accent:#4f46e5;--accent2:#7068f3;--soft:#eef0ff;--shadow:0 24px 70px rgba(37,45,75,.12);--glow:rgba(113,106,245,.18)}
+    :root[data-theme="dark"]{color-scheme:dark;--bg:#141923;--paper:#1c2431;--paper-soft:#232d3d;--ink:#eef2fa;--muted:#a0adc1;--line:#303b4d;--accent:#938bff;--accent2:#aaa4ff;--soft:#302d50;--shadow:0 24px 70px rgba(0,0,0,.32);--glow:rgba(113,106,245,.12)}
     *{box-sizing:border-box}
-    body{margin:0;background:radial-gradient(circle at 75% 4%,#e8eaff 0,transparent 28rem),var(--bg);color:var(--ink);font-family:Inter,"Segoe UI",Arial,sans-serif;line-height:1.55}
+    html{scroll-behavior:smooth;scroll-padding-top:24px}
+    body{margin:0;background:radial-gradient(circle at 78% 3%,var(--glow) 0,transparent 30rem),var(--bg);color:var(--ink);font-family:"Segoe UI Variable Text","Segoe UI",Inter,Arial,sans-serif;line-height:1.6;-webkit-font-smoothing:antialiased;transition:background .2s ease,color .2s ease}
     a{color:inherit;text-decoration:none}
-    .wrap{width:min(1160px,calc(100% - 44px));margin:auto}
-    header{height:82px;display:flex;align-items:center;justify-content:space-between}
-    .brand{display:flex;align-items:center;gap:12px;font-weight:800;font-size:20px;letter-spacing:-.5px}
-    .mark{width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,#625cf2,#3d38b6);display:grid;place-items:center;color:#fff;font-size:21px;box-shadow:0 8px 20px #5148d733}
-    nav{display:flex;gap:28px;color:var(--muted);font-size:13px;font-weight:600}
+    button{font:inherit}
+    .wrap{width:min(1160px,calc(100% - 48px));margin:auto}
+    header{min-height:82px;display:flex;align-items:center;justify-content:space-between;gap:24px}
+    .brand{display:flex;align-items:center;gap:12px;font-weight:800;font-size:20px;letter-spacing:-.55px;white-space:nowrap}
+    .mark{width:40px;height:40px;border-radius:13px;background:linear-gradient(135deg,#716af6,#4039ba);display:grid;place-items:center;color:#fff;font-size:21px;box-shadow:0 8px 20px rgba(81,72,211,.22)}
+    nav{display:flex;gap:28px;color:var(--muted);font-size:13px;font-weight:650}
+    nav a{transition:color .16s ease}
     nav a:hover{color:var(--accent)}
-    .top-tag{border:1px solid var(--line);background:#ffffffb8;border-radius:999px;padding:8px 13px;color:var(--muted);font-size:11px;font-weight:700}
-    .hero{display:grid;grid-template-columns:1.04fr .96fr;gap:42px;align-items:center;padding:76px 0 84px}
-    .eyebrow{display:inline-flex;align-items:center;gap:8px;color:#5149cc;background:var(--soft);border:1px solid #e1e0ff;border-radius:999px;padding:7px 12px;font-size:11px;font-weight:800;letter-spacing:.5px}
-    .dot{width:7px;height:7px;background:#28b67a;border-radius:50%;box-shadow:0 0 0 4px #28b67a20}
-    h1{font-size:clamp(42px,5.4vw,68px);line-height:1.04;letter-spacing:-3.2px;margin:22px 0 18px;font-weight:800}
+    .header-actions{display:flex;align-items:center;gap:12px}
+    .top-tag{border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:8px 13px;color:var(--muted);font-size:10px;font-weight:800;letter-spacing:.55px;white-space:nowrap}
+    .theme-toggle{width:40px;height:40px;border:1px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink);display:grid;place-items:center;font-size:19px;cursor:pointer;transition:border-color .16s ease,background .16s ease,transform .16s ease}
+    .theme-toggle:hover{border-color:var(--accent);background:var(--soft);transform:translateY(-1px)}
+    .hero{display:grid;grid-template-columns:1.02fr .98fr;gap:48px;align-items:center;padding:76px 0 90px}
+    .eyebrow{display:inline-flex;align-items:center;gap:9px;color:var(--accent);background:var(--soft);border:1px solid color-mix(in srgb,var(--accent) 15%,var(--line));border-radius:999px;padding:8px 13px;font-size:10px;font-weight:850;letter-spacing:.65px}
+    .dot{width:7px;height:7px;background:#28b67a;border-radius:50%;box-shadow:0 0 0 4px rgba(40,182,122,.12)}
+    h1{font-size:clamp(43px,5.2vw,68px);line-height:1.04;letter-spacing:-3.3px;margin:23px 0 18px;font-weight:800}
     h1 span{color:var(--accent)}
-    .lead{max-width:550px;color:var(--muted);font-size:17px;line-height:1.7;margin:0 0 28px}
+    .lead{max-width:560px;color:var(--muted);font-size:16px;line-height:1.8;margin:0 0 28px}
     .actions{display:flex;gap:12px;flex-wrap:wrap}
-    .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:13px 19px;border-radius:12px;font-size:13px;font-weight:800;transition:.18s transform,.18s box-shadow}
+    .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:46px;padding:13px 20px;border-radius:12px;font-size:13px;font-weight:750;transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
     .btn:hover{transform:translateY(-2px)}
-    .primary{background:linear-gradient(135deg,var(--accent),#625bed);color:white;box-shadow:0 10px 24px #5148d733}
-    .secondary{background:#fff;border:1px solid var(--line);color:var(--ink)}
-    .micro{font-size:11px;color:var(--muted);margin-top:14px}
-    .mock-wrap{position:relative}
-    .glow{position:absolute;inset:10% 4%;background:#716af533;filter:blur(45px);border-radius:40px}
-    .mock{position:relative;background:#fff;border:1px solid #e0e4ee;border-radius:20px;box-shadow:0 30px 80px #30385a1c;overflow:hidden;transform:rotate(1deg)}
-    .mock-top{height:48px;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 17px;gap:8px}
-    .win-dot{width:8px;height:8px;border-radius:50%;background:#dce0ea}
-    .mock-name{margin-left:8px;font-size:11px;color:#667085;font-weight:700}
-    .mock-body{display:grid;grid-template-columns:122px 1fr;min-height:330px}
-    .mock-side{background:#fafbfe;border-right:1px solid var(--line);padding:17px 10px}
+    .primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;box-shadow:0 10px 24px rgba(81,72,211,.22)}
+    .primary:hover{box-shadow:0 14px 30px rgba(81,72,211,.28)}
+    .secondary{background:var(--paper);border:1px solid var(--line);color:var(--ink)}
+    .secondary:hover{border-color:var(--accent)}
+    .micro{font-size:11px;color:var(--muted);margin-top:15px}
+    .mock-wrap{position:relative;isolation:isolate}
+    .glow{position:absolute;z-index:-1;inset:10% 4%;background:var(--glow);filter:blur(48px);border-radius:40px}
+    .mock{position:relative;background:var(--paper);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);overflow:hidden}
+    .mock-top{height:48px;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 17px;gap:8px;background:var(--paper)}
+    .win-dot{width:8px;height:8px;border-radius:50%;background:#c5cbd6}
+    .mock-name{margin-left:8px;font-size:11px;color:var(--muted);font-weight:700}
+    .mock-body{display:grid;grid-template-columns:132px 1fr;min-height:340px}
+    .mock-side{background:var(--paper-soft);border-right:1px solid var(--line);padding:18px 10px}
     .mock-logo{font-size:13px;font-weight:800;margin:0 0 22px 6px}
-    .mock-nav{font-size:10px;color:#81899b;padding:9px 10px;border-radius:7px;margin:3px 0}
-    .mock-nav.active{color:var(--accent);background:#efefff;font-weight:800}
-    .mock-main{padding:21px}
-    .mock-label{font-size:9px;color:#81899b;font-weight:800;letter-spacing:1px}
-    .mock-title{font-size:19px;font-weight:800;letter-spacing:-.5px;margin:5px 0 16px}
-    .mock-hero{background:linear-gradient(120deg,#292e5a,#5550cb);border-radius:13px;padding:17px;color:#fff}
-    .mock-hero strong{display:block;font-size:17px;line-height:1.2}
-    .mock-hero small{display:block;color:#dfe0ff;font-size:9px;margin-top:8px}
-    .mock-cards{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:12px}
-    .mock-card{border:1px solid var(--line);border-radius:10px;padding:12px}
+    .mock-nav{font-size:10px;color:var(--muted);padding:9px 10px;border-radius:8px;margin:4px 0}
+    .mock-nav.active{color:var(--accent);background:var(--soft);font-weight:800}
+    .mock-main{padding:22px}
+    .mock-label{font-size:9px;color:var(--muted);font-weight:800;letter-spacing:1px}
+    .mock-title{font-size:19px;font-weight:800;letter-spacing:-.5px;margin:6px 0 17px}
+    .mock-hero{background:linear-gradient(120deg,#292e5a,#5550cb);border-radius:14px;padding:18px;color:#fff}
+    .mock-hero strong{display:block;font-size:18px;line-height:1.25}
+    .mock-hero small{display:block;color:#e1e3ff;font-size:10px;margin-top:9px;line-height:1.55}
+    .mock-cards{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:13px}
+    .mock-card{border:1px solid var(--line);background:var(--paper);border-radius:11px;padding:13px}
     .mock-card b{display:block;font-size:11px}
-    .mock-card span{font-size:9px;color:#858da0}
-    .section{padding:20px 0 82px}
-    .section-head{text-align:center;max-width:670px;margin:0 auto 34px}
-    .section-head h2{font-size:33px;letter-spacing:-1.2px;margin:0 0 10px}
+    .mock-card span{font-size:9px;color:var(--muted)}
+    .section{padding:18px 0 82px}
+    .section-head{text-align:center;max-width:690px;margin:0 auto 36px}
+    .section-head h2{font-size:clamp(28px,3vw,36px);letter-spacing:-1.3px;margin:0 0 11px;line-height:1.2}
     .section-head p{color:var(--muted);margin:0;font-size:14px}
-    .features{display:grid;grid-template-columns:repeat(3,1fr);gap:15px}
-    .feature{background:#fff;border:1px solid var(--line);border-radius:17px;padding:23px;min-height:180px}
-    .feature-icon{width:39px;height:39px;border-radius:12px;background:var(--soft);color:var(--accent);display:grid;place-items:center;font-size:18px;font-weight:800}
-    .feature h3{margin:17px 0 7px;font-size:15px}
-    .feature p{margin:0;color:var(--muted);font-size:12px;line-height:1.7}
-    .notice{margin:0 auto 72px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px 22px;display:flex;gap:13px;align-items:flex-start;max-width:900px;color:var(--muted);font-size:12px}
+    .features{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+    .feature{background:var(--paper);border:1px solid var(--line);border-radius:17px;padding:24px;min-height:180px;transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
+    .feature:hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--accent) 35%,var(--line));box-shadow:0 12px 30px rgba(30,40,70,.06)}
+    .feature-icon{width:41px;height:41px;border-radius:13px;background:var(--soft);color:var(--accent);display:grid;place-items:center;font-size:18px;font-weight:800}
+    .feature h3{margin:17px 0 7px;font-size:15px;letter-spacing:-.15px}
+    .feature p{margin:0;color:var(--muted);font-size:12px;line-height:1.75}
+    .notice{margin:0 auto 72px;background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:20px 23px;display:flex;gap:13px;align-items:flex-start;max-width:930px;color:var(--muted);font-size:12px;line-height:1.75}
     .notice strong{color:var(--ink)}
-    footer{border-top:1px solid var(--line);padding:25px 0 34px;color:var(--muted);font-size:11px;display:flex;justify-content:space-between;gap:20px}
-    @media(max-width:850px){.hero{grid-template-columns:1fr;padding:48px 0 65px}.mock-wrap{max-width:620px}.features{grid-template-columns:repeat(2,1fr)}nav{display:none}}
-    @media(max-width:560px){.wrap{width:min(100% - 28px,1160px)}.hero{padding-top:35px}h1{letter-spacing:-2px}.lead{font-size:15px}.features{grid-template-columns:1fr}.mock-body{grid-template-columns:100px 1fr}.mock-main{padding:14px}.mock-side{padding:14px 7px}.mock-cards{grid-template-columns:1fr}.top-tag{display:none}footer{flex-direction:column}}
-  </style>
+    footer{border-top:1px solid var(--line);padding:26px 0 34px;color:var(--muted);font-size:11px;display:flex;justify-content:space-between;gap:20px}
+    @media(max-width:980px){header{gap:16px}.top-tag{display:none}.hero{grid-template-columns:1fr;gap:35px;padding:58px 0 70px}.mock-wrap{max-width:700px;width:100%;margin:auto}.features{grid-template-columns:repeat(2,1fr)}}
+    @media(max-width:650px){.wrap{width:min(100% - 30px,1160px)}header{min-height:72px}nav{display:none}.brand{font-size:18px}.hero{padding-top:38px;gap:28px}h1{letter-spacing:-2.2px}.lead{font-size:15px}.features{grid-template-columns:1fr}.mock-body{grid-template-columns:108px 1fr;min-height:300px}.mock-main{padding:14px}.mock-side{padding:14px 7px}.mock-cards{grid-template-columns:1fr}.mock-hero{padding:14px}footer{flex-direction:column}.theme-toggle{width:38px;height:38px}}
+    @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+    </style>
 </head>
 <body>
   <header class="wrap">
     <a class="brand" href="./"><span class="mark">W</span><span>WinForge</span></a>
     <nav><a href="#features">Возможности</a><a href="https://github.com/Darkness370-NaKa/WinForge">Исходный код</a><a href="https://github.com/Darkness370-NaKa/WinForge/releases">Релизы</a></nav>
-    <span class="top-tag">WINDOWS CUSTOMIZATION WORKSPACE</span>
+    <div class="header-actions"><button class="theme-toggle" id="theme-toggle" type="button" aria-label="Переключить тему" title="Системная тема">◐</button><span class="top-tag">WINDOWS CUSTOMIZATION WORKSPACE</span></div>
   </header>
   <main>
     <section class="hero wrap">
@@ -125,6 +136,34 @@
   </main>
   <footer class="wrap"><span>© 2026 WinForge Project · Open development</span><span>Windows 10/11 · x64 · Portable</span></footer>
   <script>
+    (() => {
+      const root = document.documentElement;
+      const button = document.getElementById("theme-toggle");
+      const meta = document.getElementById("theme-color-meta");
+      const media = window.matchMedia("(prefers-color-scheme: dark)");
+      const readPreference = () => {
+        try { return localStorage.getItem("winforge-theme") || "system"; }
+        catch { return "system"; }
+      };
+      let preference = readPreference();
+      const applyTheme = () => {
+        const dark = preference === "dark" || (preference === "system" && media.matches);
+        root.dataset.theme = dark ? "dark" : "light";
+        root.style.colorScheme = dark ? "dark" : "light";
+        button.textContent = preference === "system" ? "◐" : preference === "dark" ? "☾" : "☀";
+        button.title = (preference === "system" ? "Системная тема" : preference === "dark" ? "Тёмная тема" : "Светлая тема") + " — нажмите для переключения";
+        button.setAttribute("aria-label", button.title);
+        meta.setAttribute("content", dark ? "#141923" : "#f4f6fb");
+      };
+      button.addEventListener("click", () => {
+        preference = preference === "system" ? "dark" : preference === "dark" ? "light" : "system";
+        try { localStorage.setItem("winforge-theme", preference); } catch {}
+        applyTheme();
+      });
+      media.addEventListener?.("change", () => { if (preference === "system") applyTheme(); });
+      applyTheme();
+    })();
+
     fetch("https://api.github.com/repos/Darkness370-NaKa/WinForge/releases/tags/nightly", {headers:{"Accept":"application/vnd.github+json"}})
       .then(r => { if (!r.ok) throw new Error("No release yet"); return r.json(); })
       .then(release => {

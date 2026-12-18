@@ -46,6 +46,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         Loaded += MainWindow_Loaded;
+        UpdateThemeButton();
         UpdateStatusText.Text = $"Текущая версия: {GitHubUpdateService.CurrentBuild.DisplayBuild}";
 
         _dismService = new DismService(_commandRunner);
@@ -63,6 +64,23 @@ public partial class MainWindow : Window
         UpdateWorkspaceUi();
         UpdateHyperVTestUi();
         Log("WinForge запущен. Исходные образы защищены: редактирование выполняется в отдельной рабочей копии.");
+    }
+
+    private void ThemeToggle_Click(object sender, RoutedEventArgs e)
+    {
+        App.CycleTheme();
+        UpdateThemeButton();
+    }
+
+    private void UpdateThemeButton()
+    {
+        ThemeToggleButton.Content = App.ThemePreference switch
+        {
+            "light" => "☀",
+            "dark" => "☾",
+            _ => "◐"
+        };
+        ThemeToggleButton.ToolTip = $"{App.GetThemeLabel()} — нажмите, чтобы изменить";
     }
 
     private void MainWindow_Loaded(object sender, RoutedEventArgs e)
@@ -182,8 +200,7 @@ public partial class MainWindow : Window
         }
 
         activeButton.Background = (System.Windows.Media.Brush)FindResource("AccentSoftBrush");
-        activeButton.Foreground = new System.Windows.Media.SolidColorBrush(
-            System.Windows.Media.Color.FromRgb(79, 70, 229));
+        activeButton.Foreground = (System.Windows.Media.Brush)FindResource("ActiveNavForegroundBrush");
     }
 
     private void NavDashboard_Click(object sender, RoutedEventArgs e) =>

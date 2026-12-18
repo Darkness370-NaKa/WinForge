@@ -22,7 +22,7 @@
             <DockPanel LastChildFill="True">
                 <StackPanel DockPanel.Dock="Top">
                     <StackPanel Orientation="Horizontal" Margin="4,5,0,28">
-                        <Border Width="38" Height="38" CornerRadius="12" Background="#4F46E5">
+                        <Border Width="38" Height="38" CornerRadius="12" Background="{DynamicResource AccentBrush}">
                             <TextBlock Text="W" Foreground="White" FontSize="21" FontWeight="Bold"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
@@ -36,7 +36,7 @@
                     <TextBlock Text="РАБОЧЕЕ ПРОСТРАНСТВО" FontSize="9" FontWeight="Bold"
                                Foreground="{DynamicResource MutedBrush}" Margin="7,0,0,9"/>
                     <Button x:Name="NavDashboard" Style="{StaticResource NavButton}" Background="{DynamicResource AccentSoftBrush}"
-                            Foreground="#4F46E5" Content="⌂    Обзор" Click="NavDashboard_Click"/>
+                            Foreground="{DynamicResource ActiveNavForegroundBrush}" Content="⌂    Обзор" Click="NavDashboard_Click"/>
                     <Button x:Name="NavIso" Style="{StaticResource NavButton}" Content="▧    ISO и образы" Click="NavIso_Click"/>
                     <Button x:Name="NavPersonalization" Style="{StaticResource NavButton}" Content="✧    Персонализация" Click="NavPersonalization_Click"/>
                     <Button x:Name="NavTweaks" Style="{StaticResource NavButton}" Content="⚙    Системные настройки" Click="NavTweaks_Click"/>
@@ -47,7 +47,7 @@
                 <StackPanel DockPanel.Dock="Bottom">
                     <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="13" Padding="13" Margin="0,12,0,12">
                         <StackPanel>
-                            <TextBlock Text="ВЕРСИЯ 0.9.0" FontSize="9" FontWeight="Bold" Foreground="#4F46E5"/>
+                            <TextBlock Text="ВЕРСИЯ 0.9.0" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource ActiveNavForegroundBrush}"/>
                             <TextBlock Text="Рабочее пространство проекта готово к наполнению." TextWrapping="Wrap"
                                        FontSize="11" Foreground="{DynamicResource TextBrush}" Margin="0,7,0,0" LineHeight="17"/>
                         </StackPanel>
@@ -78,26 +78,28 @@
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <StackPanel VerticalAlignment="Center">
                     <TextBlock x:Name="HeaderTitle" Text="Обзор" FontSize="23" FontWeight="Bold"/>
                     <TextBlock x:Name="HeaderSubtitle" Text="Подготовим основу вашей Windows-сборки" FontSize="11"
                                Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0"/>
                 </StackPanel>
-                <Button x:Name="CompareProfilesButton" Grid.Column="1" Style="{StaticResource SecondaryButton}" Content="Сравнить" Click="CompareProfiles_Click" Margin="0,0,8,0"/>
-                <Button Grid.Column="2" Style="{StaticResource SecondaryButton}" Content="Открыть проект" Click="OpenProject_Click" Margin="0,0,8,0"/>
-                <Button Grid.Column="3" Style="{StaticResource SecondaryButton}" Content="Сохранить проект" Click="SaveProject_Click"/>
+                <Button x:Name="ThemeToggleButton" Grid.Column="1" Style="{StaticResource SecondaryButton}" Content="◐" Width="40" Height="40" Padding="0" Margin="0,0,8,0" ToolTip="Системная тема — нажмите для переключения" Click="ThemeToggle_Click"/>
+                <Button x:Name="CompareProfilesButton" Grid.Column="2" Style="{StaticResource SecondaryButton}" Content="Сравнить" Click="CompareProfiles_Click" Margin="0,0,8,0"/>
+                <Button Grid.Column="3" Style="{StaticResource SecondaryButton}" Content="Открыть проект" Click="OpenProject_Click" Margin="0,0,8,0"/>
+                <Button Grid.Column="4" Style="{StaticResource SecondaryButton}" Content="Сохранить проект" Click="SaveProject_Click"/>
             </Grid>
 
             <Grid x:Name="PageHost" Grid.Row="1">
                 <!-- Dashboard -->
                 <ScrollViewer x:Name="DashboardPage" VerticalScrollBarVisibility="Auto">
                     <StackPanel>
-                        <Border CornerRadius="20" Padding="28" Margin="0,0,0,16">
+                        <Border CornerRadius="22" Padding="30" Margin="0,0,0,18">
                             <Border.Background>
                                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
                                     <GradientStop Color="#252B52" Offset="0"/>
-                                    <GradientStop Color="#4F46E5" Offset="1"/>
+                                    <GradientStop Color="#635BEF" Offset="1"/>
                                 </LinearGradientBrush>
                             </Border.Background>
                             <Grid>
@@ -108,10 +110,10 @@
                                 <StackPanel VerticalAlignment="Center">
                                     <TextBlock Text="ВАША СБОРКА. ВАШИ ПРАВИЛА." Foreground="#C9CCFF" FontSize="10"
                                                FontWeight="Bold"/>
-                                    <TextBlock Text="Создайте свою&#10;версию Windows." Foreground="White" FontSize="31"
-                                               FontWeight="Bold" LineHeight="37" Margin="0,12,0,9"/>
+                                    <TextBlock Text="Создайте свою&#10;версию Windows." Foreground="White" FontSize="32"
+                                               FontWeight="Bold" LineHeight="39" Margin="0,13,0,10"/>
                                     <TextBlock Text="Начните с оригинального ISO, добавьте оформление и подготовьте профиль будущей сборки."
-                                               Foreground="#E1E3FF" FontSize="12" TextWrapping="Wrap" MaxWidth="520" LineHeight="19"/>
+                                               Foreground="#E1E3FF" FontSize="13" TextWrapping="Wrap" MaxWidth="520" LineHeight="21"/>
                                     <StackPanel Orientation="Horizontal" Margin="0,20,0,0">
                                         <Button Style="{StaticResource PrimaryButton}" Background="White" Foreground="#343B78"
                                                 Content="Выбрать ISO" Click="OpenIso_Click"/>
