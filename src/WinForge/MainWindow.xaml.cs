@@ -17,6 +17,8 @@ public partial class MainWindow : Window
     private readonly ImageWorkspaceService _workspaceService;
     private readonly ImageCustomizationService _customizationService;
     private readonly IsoBuilderService _isoBuilderService;
+    private readonly OfflineRegistryService _offlineRegistryService;
+    private readonly PostInstallService _postInstallService = new();
     private readonly JsonSerializerOptions _jsonOptions = new() { WriteIndented = true };
 
     private string? _projectFilePath;
@@ -35,7 +37,9 @@ public partial class MainWindow : Window
         _workspaceService = new ImageWorkspaceService(_isoService, _dismService);
         _customizationService = new ImageCustomizationService(_dismService, _commandRunner);
         _isoBuilderService = new IsoBuilderService(_commandRunner);
+        _offlineRegistryService = new OfflineRegistryService(_commandRunner);
 
+        InstallerPackagesGrid.ItemsSource = _profile.InstallerPackages;
         RefreshUi();
         UpdateWorkspaceUi();
         Log("WinForge запущен. Исходные образы защищены: редактирование выполняется в отдельной рабочей копии.");
@@ -314,6 +318,12 @@ public partial class MainWindow : Window
                 "Нет рабочего проекта", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
+        if (_workspace.IsMounted)
+        {
+            MessageBox.Show(this, "Перед созданием ISO сначала сохраните или отмените WIM.",
+                "WIM ещё смонтирован", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
 
         var dialog = new SaveFileDialog
         {
@@ -326,8 +336,22 @@ public partial class MainWindow : Window
 
         if (dialog.ShowDialog(this) != true) return;
 
+        var enabledInstallers = _profile.InstallerPackages.Where(x => x.IsEnabled).ToList();
+        var includeInstallers = false;
+        if (enabledInstallers.Count > 0)
+        {
+            var answer = MessageBox.Show(this,
+                $"Добавить в установочный носитель {enabledInstallers.Count} установщик(ов)? Они будут скопированы в $OEM$ и запущены SetupComplete.cmd после установки Windows.",
+                "Автоматическая установка программ", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+            if (answer == MessageBoxResult.Cancel) return;
+            includeInstallers = answer == MessageBoxResult.Yes;
+        }
+
         await RunBusyAsync(async () =>
         {
+            if (includeInstallers)
+                await _postInstallService.IntegrateAsync(_workspace, enabledInstallers, Log);
+
             await _isoBuilderService.BuildAsync(_workspace, dialog.FileName, Log);
             BuildReadinessText.Text = $"Готово: {dialog.FileName}";
             MessageBox.Show(this, $"Загрузочный ISO создан:\n{dialog.FileName}",
@@ -367,7 +391,7 @@ public partial class MainWindow : Window
         var controls = new Button[]
         {
             ScanIsoButton, PrepareWorkspaceButton, ApplyDriversButton,
-            ApplyPersonalizationButton, CommitImageButton, DiscardImageButton, BuildIsoButton
+            ApplyPersonalizationButton, ApplyTweaksButton, CommitImageButton, DiscardImageButton, BuildIsoButton
         };
 
         foreach (var control in controls)
@@ -397,6 +421,7 @@ public partial class MainWindow : Window
             BuildReadinessText.Text = "Выберите ISO, прочитайте редакции, создайте рабочую копию и сохраните WIM.";
             ApplyDriversButton.IsEnabled = false;
             ApplyPersonalizationButton.IsEnabled = false;
+            ApplyTweaksButton.IsEnabled = false;
             CommitImageButton.IsEnabled = false;
             DiscardImageButton.IsEnabled = false;
             BuildIsoButton.IsEnabled = false;
@@ -410,6 +435,7 @@ public partial class MainWindow : Window
             BuildReadinessText.Text = "Образ сейчас смонтирован. Сохраните или отмените изменения перед созданием ISO.";
             ApplyDriversButton.IsEnabled = !_busy;
             ApplyPersonalizationButton.IsEnabled = !_busy;
+            ApplyTweaksButton.IsEnabled = !_busy;
             CommitImageButton.IsEnabled = !_busy;
             DiscardImageButton.IsEnabled = !_busy;
             BuildIsoButton.IsEnabled = false;
@@ -420,6 +446,7 @@ public partial class MainWindow : Window
             BuildReadinessText.Text = "Рабочий WIM сохранён. Установите Windows ADK (Deployment Tools), если oscdimg.exe ещё не установлен, и создайте ISO.";
             ApplyDriversButton.IsEnabled = false;
             ApplyPersonalizationButton.IsEnabled = false;
+            ApplyTweaksButton.IsEnabled = false;
             CommitImageButton.IsEnabled = false;
             DiscardImageButton.IsEnabled = false;
             BuildIsoButton.IsEnabled = !_busy;
@@ -466,9 +493,54 @@ public partial class MainWindow : Window
         };
 
         if (dialog.ShowDialog(this) != true) return;
-        AddUnique(_profile.Installers, dialog.FileNames);
+        foreach (var file in dialog.FileNames)
+        {
+            if (_profile.InstallerPackages.Any(x => string.Equals(x.FilePath, file, StringComparison.OrdinalIgnoreCase)))
+                continue;
+
+            _profile.InstallerPackages.Add(new InstallerPackage
+            {
+                FilePath = file,
+                Arguments = ""
+            });
+            AddUnique(_profile.Installers, [file]);
+        }
+
+        InstallerPackagesGrid.ItemsSource = null;
+        InstallerPackagesGrid.ItemsSource = _profile.InstallerPackages;
         RefreshUi();
         SaveIfProjectHasPath();
+    }
+
+    private void RemoveInstallers_Click(object sender, RoutedEventArgs e)
+    {
+        var selected = InstallerPackagesGrid.SelectedItems.Cast<InstallerPackage>().ToList();
+        if (selected.Count == 0)
+        {
+            MessageBox.Show(this, "Выберите одну или несколько строк в списке установщиков.",
+                "Ничего не выбрано", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        foreach (var package in selected)
+        {
+            _profile.InstallerPackages.Remove(package);
+            _profile.Installers.RemoveAll(x => string.Equals(x, package.FilePath, StringComparison.OrdinalIgnoreCase));
+        }
+
+        InstallerPackagesGrid.ItemsSource = null;
+        InstallerPackagesGrid.ItemsSource = _profile.InstallerPackages;
+        RefreshUi();
+        SaveIfProjectHasPath();
+    }
+
+    private void InstallerPackagesGrid_CellEditEnding(object sender, DataGridCellEditEndingEventArgs e)
+    {
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            InstallerPackagesGrid.CommitEdit(DataGridEditingUnit.Row, true);
+            SaveIfProjectHasPath();
+        }), System.Windows.Threading.DispatcherPriority.Background);
     }
 
     private void AddDrivers_Click(object sender, RoutedEventArgs e)
@@ -503,15 +575,50 @@ public partial class MainWindow : Window
         var value = checkBox.IsChecked == true;
         switch (key)
         {
-            case "DisableFirewall": _profile.DisableFirewall = value; break;
-            case "DisableDefender": _profile.DisableDefender = value; break;
+            case "ShowFileExtensions": _profile.ShowFileExtensions = value; break;
+            case "ShowHiddenFiles": _profile.ShowHiddenFiles = value; break;
+            case "DarkMode": _profile.DarkMode = value; break;
             case "LimitDiagnostics": _profile.LimitDiagnostics = value; break;
-            case "RemoveOneDrive": _profile.RemoveOneDrive = value; break;
             case "DisableConsumerFeatures": _profile.DisableConsumerFeatures = value; break;
         }
 
         RefreshUi();
         SaveIfProjectHasPath();
+    }
+
+    private async void ApplyTweaks_Click(object sender, RoutedEventArgs e)
+    {
+        if (_workspace?.IsMounted != true)
+        {
+            MessageBox.Show(this, "Сначала подготовьте и смонтируйте рабочий WIM.",
+                "Нет смонтированного образа", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var selectedTweaks = WindowsTweakCatalog.Create(
+            _profile.ShowFileExtensions,
+            _profile.ShowHiddenFiles,
+            _profile.DarkMode,
+            _profile.LimitDiagnostics,
+            _profile.DisableConsumerFeatures);
+
+        if (selectedTweaks.Count == 0)
+        {
+            MessageBox.Show(this, "Выберите хотя бы одну настройку.",
+                "Нет выбранных параметров", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var answer = MessageBox.Show(this,
+            $"Применить к офлайн-образу {selectedTweaks.Count} параметров реестра?\n\nИзменения затронут профиль Default и/или улей SOFTWARE выбранной рабочей копии. Текущая Windows не изменяется.",
+            "Подтвердите системные настройки", MessageBoxButton.YesNo, MessageBoxImage.Question);
+        if (answer != MessageBoxResult.Yes) return;
+
+        await RunBusyAsync(async () =>
+        {
+            await _offlineRegistryService.ApplyAsync(_workspace, selectedTweaks, Log);
+            Log("Системные настройки сохранены в смонтированном образе. Нажмите «Сохранить WIM», чтобы зафиксировать изменения.");
+        });
     }
 
     private void SaveProject_Click(object sender, RoutedEventArgs e)
@@ -636,9 +743,19 @@ public partial class MainWindow : Window
         _profile.Wallpaper = source.Wallpaper;
         _profile.Fonts = source.Fonts ?? [];
         _profile.Installers = source.Installers ?? [];
+        _profile.InstallerPackages = source.InstallerPackages ?? [];
+        if (_profile.InstallerPackages.Count == 0 && _profile.Installers.Count > 0)
+        {
+            _profile.InstallerPackages = _profile.Installers
+                .Select(path => new InstallerPackage { FilePath = path })
+                .ToList();
+        }
         _profile.Drivers = source.Drivers ?? [];
         _profile.DisableFirewall = source.DisableFirewall;
         _profile.DisableDefender = source.DisableDefender;
+        _profile.ShowFileExtensions = source.ShowFileExtensions;
+        _profile.ShowHiddenFiles = source.ShowHiddenFiles;
+        _profile.DarkMode = source.DarkMode;
         _profile.LimitDiagnostics = source.LimitDiagnostics;
         _profile.RemoveOneDrive = source.RemoveOneDrive;
         _profile.DisableConsumerFeatures = source.DisableConsumerFeatures;
@@ -665,9 +782,9 @@ public partial class MainWindow : Window
                 ? "Пока нет добавленных шрифтов"
                 : string.Join(Environment.NewLine, _profile.Fonts.Select(Path.GetFileName));
 
-            InstallersListText.Text = _profile.Installers.Count == 0
+            InstallersListText.Text = _profile.InstallerPackages.Count == 0
                 ? "Установщики ещё не добавлены"
-                : string.Join(Environment.NewLine, _profile.Installers.Select(Path.GetFileName));
+                : $"Добавлено: {_profile.InstallerPackages.Count}; включено: {_profile.InstallerPackages.Count(x => x.IsEnabled)}";
 
             DriversListText.Text = _profile.Drivers.Count == 0
                 ? "Драйверы ещё не добавлены"
@@ -676,11 +793,12 @@ public partial class MainWindow : Window
             DashboardAssetsCount.Text = $"{_profile.Fonts.Count + (_profile.Wallpaper is null ? 0 : 1)} файлов";
             DashboardTweaksCount.Text = $"{CountEnabledTweaks()} включено";
 
-            DisableFirewallBox.IsChecked = _profile.DisableFirewall;
-            DisableDefenderBox.IsChecked = _profile.DisableDefender;
+            ShowFileExtensionsBox.IsChecked = _profile.ShowFileExtensions;
+            ShowHiddenFilesBox.IsChecked = _profile.ShowHiddenFiles;
+            DarkModeBox.IsChecked = _profile.DarkMode;
             LimitDiagnosticsBox.IsChecked = _profile.LimitDiagnostics;
-            RemoveOneDriveBox.IsChecked = _profile.RemoveOneDrive;
             DisableConsumerFeaturesBox.IsChecked = _profile.DisableConsumerFeatures;
+            InstallerPackagesGrid.ItemsSource = _profile.InstallerPackages;
         }
         finally
         {
@@ -689,8 +807,8 @@ public partial class MainWindow : Window
     }
 
     private int CountEnabledTweaks() =>
-        new[] { _profile.DisableFirewall, _profile.DisableDefender, _profile.LimitDiagnostics,
-            _profile.RemoveOneDrive, _profile.DisableConsumerFeatures }.Count(x => x);
+        new[] { _profile.ShowFileExtensions, _profile.ShowHiddenFiles, _profile.DarkMode,
+            _profile.LimitDiagnostics, _profile.DisableConsumerFeatures }.Count(x => x);
 
     private static string FormatBytes(long bytes)
     {
@@ -732,12 +850,16 @@ public sealed class ProjectProfile
     public string? Wallpaper { get; set; }
     public List<string> Fonts { get; set; } = [];
     public List<string> Installers { get; set; } = [];
+    public List<InstallerPackage> InstallerPackages { get; set; } = [];
     public List<string> Drivers { get; set; } = [];
     public string? WorkspacePath { get; set; }
     public string? WorkspaceImageName { get; set; }
     public int? WorkspaceImageIndex { get; set; }
     public bool DisableFirewall { get; set; }
     public bool DisableDefender { get; set; }
+    public bool ShowFileExtensions { get; set; }
+    public bool ShowHiddenFiles { get; set; }
+    public bool DarkMode { get; set; }
     public bool LimitDiagnostics { get; set; }
     public bool RemoveOneDrive { get; set; }
     public bool DisableConsumerFeatures { get; set; }
