@@ -129,6 +129,97 @@ public sealed class DismService(CommandRunner runner)
         result.EnsureSuccess($"Интеграция драйверов {displayName}");
     }
 
+    public async Task<IReadOnlyList<WindowsOptionalFeature>> GetOptionalFeaturesAsync(
+        string mountDirectory,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureAdministrator();
+        if (!Directory.Exists(mountDirectory))
+            throw new DirectoryNotFoundException($"Папка смонтированного образа не найдена: {mountDirectory}");
+
+        var result = await runner.RunAsync(DismPath,
+            ["/English", $"/Image:{mountDirectory}", "/Get-Features"],
+            cancellationToken: cancellationToken);
+        result.EnsureSuccess("Получение списка дополнительных компонентов Windows");
+
+        return WindowsOptionalFeatureParser.Parse(result.StandardOutput);
+    }
+
+    public async Task SetOptionalFeatureAsync(
+        string mountDirectory,
+        string featureName,
+        bool enable,
+        Action<string>? log = null,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureAdministrator();
+        if (!Directory.Exists(mountDirectory))
+            throw new DirectoryNotFoundException($"Папка смонтированного образа не найдена: {mountDirectory}");
+        if (string.IsNullOrWhiteSpace(featureName) ||
+            !Regex.IsMatch(featureName, @"^[A-Za-z0-9._-]+$"))
+            throw new ArgumentException("Некорректное имя компонента Windows.", nameof(featureName));
+
+        var arguments = new List<string>
+        {
+            "/English",
+            $"/Image:{mountDirectory}",
+            enable ? "/Enable-Feature" : "/Disable-Feature",
+            $"/FeatureName:{featureName}",
+            "/NoRestart"
+        };
+        if (enable)
+            arguments.Add("/All");
+
+        log?.Invoke(enable
+            ? $"Включение компонента Windows: {featureName}"
+            : $"Отключение компонента Windows: {featureName}");
+
+        var result = await runner.RunAsync(DismPath, arguments, cancellationToken: cancellationToken);
+        result.EnsureSuccess($"{(enable ? "Включение" : "Отключение")} компонента {featureName}");
+    }
+
+    public async Task UnmountImageAsync(
+        string mountDirectory,
+        bool commit,
+        Action<string>? log = null,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureAdministrator();
+        log?.Invoke(commit
+            ? "Сохранение изменений и размонтирование образа..."
+            : "Отмена изменений и размонтирование образа...");
+
+        var arguments = new List<string>
+        {
+            "/Unmount-Image",
+            $"/MountDir:{mountDirectory}",
+            commit ? "/Commit" : "/Discard"
+        };
+        if (commit)
+            arguments.Add("/CheckIntegrity");
+
+        var result = await runner.RunAsync(DismPath, arguments, cancellationToken: cancellationToken);
+        result.EnsureSuccess(commit ? "Сохранение WIM" : "Отмена изменений WIM");
+    }
+
+    public async Task<bool> IsImageMountedAsync(
+        string mountDirectory,
+        CancellationToken cancellationToken = default)
+    {
+        if (!Directory.Exists(mountDirectory))
+            return false;
+
+        var result = await runner.RunAsync(DismPath,
+            ["/English", "/Get-MountedWimInfo"],
+            cancellationToken: cancellationToken);
+        if (result.ExitCode != 0)
+            return false;
+
+        var normalized = Path.GetFullPath(mountDirectory)
+            .TrimEnd(Path.DirectorySeparatorChar);
+        return result.StandardOutput.Contains(normalized, StringComparison.OrdinalIgnoreCase);
+    }
+
     public async Task<IReadOnlyList<ProvisionedAppxPackage>> GetProvisionedAppxPackagesAsync(
         string mountDirectory,
         CancellationToken cancellationToken = default)
