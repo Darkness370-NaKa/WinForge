@@ -1,5 +1,4 @@
 using System.IO;
-using System.Security.Principal;
 
 namespace WinForge.Services;
 
@@ -25,26 +24,27 @@ public sealed class IsoVerificationService(CommandRunner runner)
             throw new FileNotFoundException("Windows PowerShell не найден.", powershell);
 
         var escapedPath = fullPath.Replace("'", "''");
+        var dismPath = Path.Combine(Environment.SystemDirectory, "dism.exe").Replace("'", "''");
         var script = $@"
 $ErrorActionPreference = 'Stop'
 $imagePath = '{escapedPath}'
-$dismPath = '{Path.Combine(Environment.SystemDirectory, "dism.exe").Replace("'", "''")}'
+$dismPath = '{dismPath}'
 $mounted = $false
 try {{
     Write-Output 'Mounting ISO read-only for verification...'
-    $null = Mount-DiskImage -ImagePath $imagePath -PassThru -ErrorAction Stop
+    $null = Mount-DiskImage -ImagePath $imagePath -PassThru -Access ReadOnly -ErrorAction Stop
     $mounted = $true
 
     $disk = Get-DiskImage -ImagePath $imagePath -ErrorAction Stop | Get-Disk
     $partition = $disk | Get-Partition | Where-Object {{ $_.DriveLetter }} | Select-Object -First 1
     if ($null -eq $partition) {{ throw 'Windows did not assign a drive letter to the ISO.' }}
-    $root = ""$($partition.DriveLetter):""
+    $root = ""$($partition.DriveLetter):\""
 
     $requiredFiles = @(
-        'sourcesinstall.wim',
-        'sourcesoot.wim',
-        'bootetfsboot.com',
-        'efimicrosoftootefisys.bin'
+        'sources\install.wim',
+        'sources\boot.wim',
+        'boot\etfsboot.com',
+        'efi\microsoft\boot\efisys.bin'
     )
 
     foreach ($relativePath in $requiredFiles) {{
@@ -58,11 +58,13 @@ try {{
         Write-Output ""Found: $relativePath""
     }}
 
-    foreach ($relativePath in @('sourcesinstall.wim', 'sourcesoot.wim')) {{
+    foreach ($relativePath in @('sources\install.wim', 'sources\boot.wim')) {{
         $imageFile = Join-Path $root $relativePath
         Write-Output ""Checking WIM metadata: $relativePath""
         & $dismPath /English /Get-WimInfo ""/WimFile:$imageFile"" | Out-String | Write-Output
-        if ($LASTEXITCODE -ne 0) {{ throw ""DISM failed to read $relativePath (exit code $LASTEXITCODE)." " }}
+        if ($LASTEXITCODE -ne 0) {{
+            throw ""DISM failed to read $relativePath (exit code $LASTEXITCODE).""
+        }}
     }}
 
     Write-Output 'ISO structure and WIM metadata: PASS'
