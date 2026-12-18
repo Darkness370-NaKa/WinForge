@@ -47,13 +47,19 @@
                 <StackPanel DockPanel.Dock="Bottom">
                     <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="13" Padding="13" Margin="0,12,0,12">
                         <StackPanel>
-                            <TextBlock Text="ВЕРСИЯ 0.8.0" FontSize="9" FontWeight="Bold" Foreground="#4F46E5"/>
+                            <TextBlock Text="ВЕРСИЯ 0.9.0" FontSize="9" FontWeight="Bold" Foreground="#4F46E5"/>
                             <TextBlock Text="Рабочее пространство проекта готово к наполнению." TextWrapping="Wrap"
                                        FontSize="11" Foreground="{DynamicResource TextBrush}" Margin="0,7,0,0" LineHeight="17"/>
                         </StackPanel>
                     </Border>
+                    <TextBlock x:Name="UpdateStatusText" Text="Проверяйте обновления вручную"
+                               FontSize="10" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"
+                               Margin="7,5,7,7" LineHeight="15"/>
+                    <Button x:Name="UpdateCheckButton" Style="{StaticResource SecondaryButton}"
+                            Content="↻    Проверить и обновить" Click="CheckForUpdates_Click"
+                            HorizontalAlignment="Stretch" Margin="0,0,0,8"/>
                     <Button Style="{StaticResource NavButton}" Content="ⓘ    О проекте" Click="About_Click"/>
-                    <TextBlock Text="WinForge 0.8.0 • Windows x64" FontSize="10"
+                    <TextBlock Text="WinForge 0.9.0 • Windows x64" FontSize="10"
                                Foreground="{DynamicResource MutedBrush}" Margin="7,8,0,2"/>
                 </StackPanel>
             </DockPanel>

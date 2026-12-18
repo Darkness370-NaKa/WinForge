@@ -25,6 +25,7 @@ public partial class MainWindow : Window
     private readonly HyperVTestService _hyperVTestService;
     private readonly OfflineAppxCleanupService _offlineAppxCleanupService;
     private readonly WindowsSetupAnswerFileService _answerFileService = new();
+    private readonly GitHubUpdateService _updateService = new();
     private HyperVTestSession? _hyperVTestSession;
     private string? _hyperVTestIsoPath;
     private readonly JsonSerializerOptions _jsonOptions = new() { WriteIndented = true };
@@ -39,10 +40,13 @@ public partial class MainWindow : Window
     private ImageWorkspace? _workspace;
     private bool _busy;
     private bool _isRefreshing;
+    private bool _updateLaunchPending;
 
     public MainWindow()
     {
         InitializeComponent();
+        Loaded += MainWindow_Loaded;
+        UpdateStatusText.Text = $"Текущая версия: {GitHubUpdateService.CurrentBuild.DisplayBuild}";
 
         _dismService = new DismService(_commandRunner);
         _isoService = new IsoService(_commandRunner);
@@ -59,6 +63,94 @@ public partial class MainWindow : Window
         UpdateWorkspaceUi();
         UpdateHyperVTestUi();
         Log("WinForge запущен. Исходные образы защищены: редактирование выполняется в отдельной рабочей копии.");
+    }
+
+    private void MainWindow_Loaded(object sender, RoutedEventArgs e)
+    {
+        var arguments = Environment.GetCommandLineArgs();
+        if (arguments.Contains("--update-complete", StringComparer.OrdinalIgnoreCase))
+        {
+            UpdateStatusText.Text = $"Обновлено до {GitHubUpdateService.CurrentBuild.DisplayBuild}";
+            MessageBox.Show(this, "WinForge успешно обновлён и перезапущен.",
+                "Обновление завершено", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        else if (arguments.Contains("--update-failed", StringComparer.OrdinalIgnoreCase))
+        {
+            UpdateStatusText.Text = "Обновление не удалось; предыдущая версия восстановлена.";
+            var logPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "WinForge", "Updater", "last-update.log");
+            MessageBox.Show(this,
+                $"Не удалось установить обновление. Предыдущая версия должна быть восстановлена.\n\nЖурнал: {logPath}",
+                "Ошибка обновления", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private async void CheckForUpdates_Click(object sender, RoutedEventArgs e)
+    {
+        if (_busy || _updateLaunchPending) return;
+        if (_workspace?.IsMounted == true)
+        {
+            MessageBox.Show(this,
+                "Перед обновлением сохраните или отмените текущее монтирование WIM. Это позволит закрыть WinForge без риска прервать обслуживание образа.",
+                "Сначала завершите обслуживание WIM", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        var currentExecutable = Environment.ProcessPath;
+        if (string.IsNullOrWhiteSpace(currentExecutable) ||
+            !string.Equals(Path.GetFileName(currentExecutable), "WinForge.exe", StringComparison.OrdinalIgnoreCase))
+        {
+            MessageBox.Show(this, "Не удалось определить путь запущенного WinForge.exe.",
+                "Автообновление недоступно", MessageBoxButton.OK, MessageBoxImage.Error);
+            return;
+        }
+
+        SetBusy(true);
+        var progress = new Progress<string>(message => UpdateStatusText.Text = message);
+        try
+        {
+            var update = await _updateService.CheckForUpdatesAsync(progress);
+            if (!update.IsUpdateAvailable)
+            {
+                UpdateStatusText.Text = $"Установлена последняя сборка: {update.CurrentBuild.DisplayBuild}";
+                Log($"Обновления не найдены. Установлена последняя сборка {update.CurrentBuild.DisplayBuild}.");
+                return;
+            }
+
+            UpdateStatusText.Text = $"Доступна сборка {update.LatestBuild.DisplayBuild}";
+            var answer = MessageBox.Show(this,
+                $"Доступна новая сборка WinForge {update.LatestBuild.DisplayBuild}.\n\n" +
+                $"Установленная сборка: {update.CurrentBuild.DisplayBuild}\n" +
+                $"Размер архива: {FormatBytes(update.DownloadSize)}\n\n" +
+                "WinForge скачает архив, проверит SHA-256, закроется, заменит WinForge.exe и запустится снова. " +
+                "Перед запуском обновления убедитесь, что все операции с WIM завершены. Продолжить?",
+                "Доступно обновление WinForge", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (answer != MessageBoxResult.Yes)
+            {
+                UpdateStatusText.Text = $"Доступна сборка {update.LatestBuild.DisplayBuild}";
+                return;
+            }
+
+            var prepared = await _updateService.DownloadAndPrepareAsync(update, progress);
+            _updateService.StartInstaller(prepared, currentExecutable, Environment.ProcessId,
+                update.LatestBuild.DisplayVersion);
+
+            _updateLaunchPending = true;
+            UpdateStatusText.Text = "Обновление подготовлено. Перезапускаю WinForge...";
+            Log($"Запущен безопасный установщик обновления {update.LatestBuild.DisplayBuild}.");
+            Application.Current.Shutdown();
+        }
+        catch (Exception ex)
+        {
+            UpdateStatusText.Text = "Не удалось выполнить обновление.";
+            Log($"Ошибка автообновления: {ex.Message}");
+            MessageBox.Show(this, ex.Message, "WinForge — ошибка обновления",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            if (!_updateLaunchPending) SetBusy(false);
+        }
     }
 
     private void ShowPage(string page, string title, string subtitle, Button activeButton)
@@ -703,6 +795,7 @@ public partial class MainWindow : Window
             CheckHyperVHostButton, SelectHyperVTestIsoButton, CreateHyperVTestVmButton,
             StartHyperVTestVmButton, SaveHyperVTestReportButton,
             SaveAnswerFileButton,
+            UpdateCheckButton,
             AddWindowsUpdatePackagesButton, AddWindowsUpdateFolderButton,
             RemoveWindowsUpdatePackagesButton, MoveWindowsUpdatePackageUpButton,
             MoveWindowsUpdatePackageDownButton, ApplyWindowsUpdatePackagesButton,
@@ -1812,7 +1905,7 @@ public partial class MainWindow : Window
     private void About_Click(object sender, RoutedEventArgs e)
     {
         MessageBox.Show(this,
-            "WinForge 0.8.0\n\nИнструмент для подготовки собственных образов Windows.\n\nПоддерживаются WIM/ESD, рекурсивная интеграция INF-драйверов, анализ Appx-зависимостей и безопасное снятие provisioning, управление optional features, обои, шрифты, офлайн-настройки реестра, автоматическая установка EXE/MSI через $OEM$, сравнение профилей и проверка готового ISO через read-only mount и DISM, запуск ISO в изолированной Hyper-V VM, per-user Appx cleanup, split-WIM и генерация Autounattend.xml.",
+            "WinForge 0.9.0\n\nИнструмент для подготовки собственных образов Windows.\n\nПоддерживаются WIM/ESD, рекурсивная интеграция INF-драйверов, анализ Appx-зависимостей и безопасное снятие provisioning, управление optional features, обои, шрифты, офлайн-настройки реестра, автоматическая установка EXE/MSI через $OEM$, сравнение профилей и проверка готового ISO через read-only mount и DISM, запуск ISO в изолированной Hyper-V VM, per-user Appx cleanup, split-WIM и генерация Autounattend.xml.",
             "О WinForge", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 

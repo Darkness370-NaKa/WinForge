@@ -355,6 +355,18 @@ try
     Assert(servicedPackages[0].ReleaseType == "Security Update" && servicedPackages[1].StateLabel == "Заменён",
         "release type and superseded package state must be retained");
 
+    var currentBuild = BuildIdentity.Parse("0.9.0+0123456789abcdef0123456789abcdef01234567");
+    var sameVersionNewBuild = BuildIdentity.Parse("0.9.0+abcdef0123456789abcdef0123456789abcdef01");
+    var previousVersion = BuildIdentity.Parse("0.8.9+0123456789abcdef0123456789abcdef01234567");
+    var sameBuild = BuildIdentity.Parse("0.9.0+0123456789abcdef0123456789abcdef01234567");
+    Assert(currentBuild.Version == new Version(0, 9, 0), "informational version must produce the semantic app version");
+    Assert(currentBuild.IsNewerThan(previousVersion), "a higher semantic version must count as an update");
+    Assert(sameVersionNewBuild.IsNewerThan(currentBuild), "a different commit at the same version must count as a newer nightly build");
+    Assert(!sameBuild.IsNewerThan(currentBuild), "identical version and commit must not prompt for an update");
+    Assert(!previousVersion.IsNewerThan(currentBuild), "an older semantic version must not replace a newer build");
+    Assert(BuildIdentity.Parse("invalid-version", new Version(0, 9, 0)).Version == new Version(0, 9, 0),
+        "invalid informational versions must safely fall back to assembly version");
+
     Console.WriteLine("PASS: Split WIM segment ordering and gap detection");
     Console.WriteLine("PASS: Autounattend generation and validation");
     Console.WriteLine("PASS: user Autounattend protection and generated file cleanup");
@@ -369,6 +381,7 @@ try
     Console.WriteLine("PASS: DISM optional feature parser");
     Console.WriteLine("PASS: CAB/MSU update queue validation and checkpoint grouping");
     Console.WriteLine("PASS: DISM serviced package inventory parser");
+    Console.WriteLine("PASS: auto-updater version and commit comparison");
     Console.WriteLine("All WinForge tests passed.");
 }
 finally

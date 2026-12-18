@@ -76,9 +76,9 @@
   <main>
     <section class="hero wrap">
       <div>
-        <div class="eyebrow"><span class="dot"></span> ПРЕДВАРИТЕЛЬНАЯ ВЕРСИЯ <span id="version">0.8.0</span></div>
+        <div class="eyebrow"><span class="dot"></span> ПРЕДВАРИТЕЛЬНАЯ ВЕРСИЯ <span id="version">0.9.0</span></div>
         <h1>Соберите Windows<br><span>по-своему.</span></h1>
-        <p class="lead">WinForge — рабочая среда для подготовки собственных образов Windows. Читайте редакции WIM/ESD/SWM, интегрируйте INF-драйверы и локальные CAB/MSU-обновления, управляйте Appx и Optional Features, создавайте Autounattend.xml, делите WIM для FAT32 и проверяйте ISO в Hyper-V.</p>
+        <p class="lead">WinForge — рабочая среда для подготовки собственных образов Windows. Читайте редакции WIM/ESD/SWM, интегрируйте драйверы и CAB/MSU-обновления, управляйте Appx и Optional Features, создавайте Autounattend.xml, проверяйте ISO в Hyper-V и обновляйте сам WinForge одной кнопкой.</p>
         <div class="actions">
           <a class="btn primary" id="download" href="https://github.com/Darkness370-NaKa/WinForge/releases/tag/nightly">↓ Скачать WinForge</a>
           <a class="btn secondary" href="https://github.com/Darkness370-NaKa/WinForge">Посмотреть на GitHub ↗</a>
@@ -118,9 +118,10 @@
         <article class="feature"><div class="feature-icon">▣</div><h3>Тестовая VM Hyper-V</h3><p>Создавайте отдельную Generation 2 VM без сети, загружайте готовый ISO в VMConnect и сохраняйте ручной отчёт JSON/Markdown.</p></article>
         <article class="feature"><div class="feature-icon">↗</div><h3>Portable EXE</h3><p>Скачивайте автономную Windows x64-сборку приложения из GitHub Releases. Каждый push в main обновляет preview-релиз.</p></article>
         <article class="feature"><div class="feature-icon">↻</div><h3>Windows Update</h3><p>Интеграция локальных CAB/MSU, упорядоченная очередь и проверка установленных пакетов. Папки checkpoint-наборов передаются DISM одной операцией.</p></article>
+        <article class="feature"><div class="feature-icon">⟳</div><h3>Автообновление WinForge</h3><p>Проверка GitHub Releases, SHA-256 архива, безопасная замена portable EXE с резервной копией и автоматический перезапуск.</p></article>
       </div>
     </section>
-    <div class="notice wrap"><span>ⓘ</span><div><strong>Текущий этап разработки.</strong> Версия 0.8.0 добавляет интеграцию локальных CAB/MSU, поддержку папок checkpoint-наборов, инвентаризацию пакетов DISM и сохранение очереди обновлений в профиле проекта. Снятие Appx provisioning не удаляет приложение из уже зарегистрированных пользовательских профилей. Новый Hyper-V workflow создаёт VM без сети и открывает консоль для ручной проверки установки; автоматическое подтверждение успешной установки пока не выполняется.</div></div>
+    <div class="notice wrap"><span>ⓘ</span><div><strong>Текущий этап разработки.</strong> Версия 0.9.0 добавляет интеграцию локальных CAB/MSU, поддержку папок checkpoint-наборов, инвентаризацию пакетов DISM и сохранение очереди обновлений в профиле проекта. Снятие Appx provisioning не удаляет приложение из уже зарегистрированных пользовательских профилей. Новый Hyper-V workflow создаёт VM без сети и открывает консоль для ручной проверки установки; автоматическое подтверждение успешной установки пока не выполняется.</div></div>
   </main>
   <footer class="wrap"><span>© 2026 WinForge Project · Open development</span><span>Windows 10/11 · x64 · Portable</span></footer>
   <script>

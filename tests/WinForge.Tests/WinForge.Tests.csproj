@@ -20,5 +20,6 @@
     <Compile Include="../../src/WinForge/Models/WindowsSetupOptions.cs" Link="Models/WindowsSetupOptions.cs" />
     <Compile Include="../../src/WinForge/Services/WindowsSetupAnswerFileService.cs" Link="Services/WindowsSetupAnswerFileService.cs" />
     <Compile Include="../../src/WinForge/Services/SplitImageSetInspector.cs" Link="Services/SplitImageSetInspector.cs" />
+    <Compile Include="../../src/WinForge/Services/BuildIdentity.cs" Link="Services/BuildIdentity.cs" />
   </ItemGroup>
 </Project>
