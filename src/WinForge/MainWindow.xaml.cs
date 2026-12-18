@@ -351,6 +351,8 @@ public partial class MainWindow : Window
         {
             if (includeInstallers)
                 await _postInstallService.IntegrateAsync(_workspace, enabledInstallers, Log);
+            else
+                await _postInstallService.RemoveGeneratedAsync(_workspace, Log);
 
             await _isoBuilderService.BuildAsync(_workspace, dialog.FileName, Log);
             BuildReadinessText.Text = $"Готово: {dialog.FileName}";
