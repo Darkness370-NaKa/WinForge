@@ -366,15 +366,46 @@
                                           MaxHeight="320" Margin="0,8,0,0">
                                     <DataGrid.Columns>
                                         <DataGridCheckBoxColumn Header="Удалить" Binding="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" Width="62"/>
-                                        <DataGridTextColumn Header="Приложение / пакет" Binding="{Binding FriendlyName}" IsReadOnly="True" Width="3*"/>
-                                        <DataGridTextColumn Header="Версия" Binding="{Binding Version}" IsReadOnly="True" Width="110"/>
-                                        <DataGridTextColumn Header="Архитектура" Binding="{Binding Architecture}" IsReadOnly="True" Width="100"/>
+                                        <DataGridTextColumn Header="Приложение / пакет" Binding="{Binding FriendlyName}" IsReadOnly="True" Width="2*"/>
+                                        <DataGridTextColumn Header="Тип" Binding="{Binding PackageKind}" IsReadOnly="True" Width="95"/>
+                                        <DataGridTextColumn Header="Зависит от" Binding="{Binding DependencySummary}" IsReadOnly="True" Width="2*"/>
+                                        <DataGridTextColumn Header="Используется пакетами" Binding="{Binding RequiredBySummary}" IsReadOnly="True" Width="2*"/>
+                                        <DataGridTextColumn Header="Оценка удаления" Binding="{Binding RemovalAssessment}" IsReadOnly="True" Width="2*"/>
+                                        <DataGridTextColumn Header="Версия" Binding="{Binding Version}" IsReadOnly="True" Width="105"/>
                                     </DataGrid.Columns>
                                 </DataGrid>
                                 <TextBlock x:Name="AppxPackagesSummary" Text="Сначала смонтируйте WIM и выполните сканирование."
                                            FontSize="10" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,9,0,0"/>
                                 <Border Background="{DynamicResource AppBackground}" CornerRadius="10" Padding="12" Margin="0,12,0,0">
                                     <TextBlock Text="Важно: не удаляйте системные framework/resource-пакеты, если не уверены в их назначении. Снятие предустановки запрещает автоматическую регистрацию для новых пользователей, но не удаляет приложение из уже существующих профилей. Операция может повлиять на Store, зависимости UWP-приложений, мультимедиа и функции Windows. WinForge ничего не отмечает автоматически."
+                                               FontSize="10" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" LineHeight="17"/>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource CardStyle}" Margin="0,16,0,16">
+                            <StackPanel>
+                                <TextBlock Text="Дополнительные компоненты Windows" FontSize="18" FontWeight="Bold"/>
+                                <TextBlock Text="Сканируйте optional features выбранного WIM. Можно явно включить или отключить компоненты; DISM покажет текущее состояние и применит изменения только к offline-образу."
+                                           FontSize="11" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" LineHeight="17" Margin="0,5,0,14"/>
+                                <WrapPanel>
+                                    <Button x:Name="RefreshOptionalFeaturesButton" Style="{StaticResource SecondaryButton}" Content="Сканировать компоненты" Click="RefreshOptionalFeatures_Click" Margin="0,0,8,8"/>
+                                    <Button x:Name="EnableSelectedOptionalFeaturesButton" Style="{StaticResource SecondaryButton}" Content="Включить отмеченные" Click="EnableSelectedOptionalFeatures_Click" Margin="0,0,8,8"/>
+                                    <Button x:Name="DisableSelectedOptionalFeaturesButton" Style="{StaticResource SecondaryButton}" Content="Отключить отмеченные" Click="DisableSelectedOptionalFeatures_Click" Margin="0,0,8,8"/>
+                                </WrapPanel>
+                                <DataGrid x:Name="OptionalFeaturesGrid" AutoGenerateColumns="False" CanUserAddRows="False"
+                                          CanUserDeleteRows="False" IsReadOnly="False" SelectionMode="Extended"
+                                          HeadersVisibility="Column" GridLinesVisibility="Horizontal" MinHeight="180"
+                                          MaxHeight="330" Margin="0,8,0,0">
+                                    <DataGrid.Columns>
+                                        <DataGridCheckBoxColumn Header="Выбрать" Binding="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" Width="62"/>
+                                        <DataGridTextColumn Header="Компонент DISM" Binding="{Binding Name}" IsReadOnly="True" Width="3*"/>
+                                        <DataGridTextColumn Header="Состояние" Binding="{Binding StateLabel}" IsReadOnly="True" Width="2*"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <TextBlock x:Name="OptionalFeaturesSummary" Text="Сначала смонтируйте WIM и выполните сканирование компонентов."
+                                           FontSize="10" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,9,0,0"/>
+                                <Border Background="{DynamicResource AppBackground}" CornerRadius="10" Padding="12" Margin="0,12,0,0">
+                                    <TextBlock Text="Компоненты отличаются от Appx-приложений. Отключение функций может затронуть сценарии установки и зависимости Windows. Не отключайте компоненты, назначение которых неизвестно; для включения DISM может потребоваться исходный payload или источник компонентов."
                                                FontSize="10" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" LineHeight="17"/>
                                 </Border>
                             </StackPanel>
@@ -401,10 +432,13 @@
                                            FontSize="11" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" LineHeight="18" Margin="0,16,0,0"/>
                                 <TextBlock x:Name="BuildValidationText" Text="Проверка обнаружит отсутствующий ADK, загрузочные файлы, недоступные установщики и конфликт SetupComplete."
                                            FontSize="10" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" LineHeight="17" Margin="0,10,0,0"/>
+                                <TextBlock Text="Проверка готового ISO монтирует его только для чтения, проверяет BIOS/UEFI-файлы и читает метаданные install.wim и boot.wim через DISM. Это проверка содержимого, а не полноценная загрузка в виртуальной машине."
+                                           FontSize="10" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" LineHeight="17" Margin="0,8,0,0"/>
                                 <WrapPanel Margin="0,14,0,0">
                                     <Button x:Name="ValidateBuildButton" Style="{StaticResource SecondaryButton}" Content="Проверить сборку" Click="ValidateBuild_Click" Margin="0,0,8,8"/>
                                     <Button x:Name="BuildIsoButton" Style="{StaticResource PrimaryButton}" Content="Создать загрузочный ISO"
                                             Click="BuildIso_Click" Margin="0,0,8,8"/>
+                                    <Button x:Name="VerifyIsoButton" Style="{StaticResource SecondaryButton}" Content="Проверить готовый ISO" Click="VerifyIso_Click" Margin="0,0,8,8"/>
                                 </WrapPanel>
                             </StackPanel>
                         </Border>
