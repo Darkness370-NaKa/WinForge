@@ -47,13 +47,13 @@
                 <StackPanel DockPanel.Dock="Bottom">
                     <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="13" Padding="13" Margin="0,12,0,12">
                         <StackPanel>
-                            <TextBlock Text="ВЕРСИЯ 0.5.0" FontSize="9" FontWeight="Bold" Foreground="#4F46E5"/>
+                            <TextBlock Text="ВЕРСИЯ 0.8.0" FontSize="9" FontWeight="Bold" Foreground="#4F46E5"/>
                             <TextBlock Text="Рабочее пространство проекта готово к наполнению." TextWrapping="Wrap"
                                        FontSize="11" Foreground="{DynamicResource TextBrush}" Margin="0,7,0,0" LineHeight="17"/>
                         </StackPanel>
                     </Border>
                     <Button Style="{StaticResource NavButton}" Content="ⓘ    О проекте" Click="About_Click"/>
-                    <TextBlock Text="WinForge 0.5.0 • Windows x64" FontSize="10"
+                    <TextBlock Text="WinForge 0.8.0 • Windows x64" FontSize="10"
                                Foreground="{DynamicResource MutedBrush}" Margin="7,8,0,2"/>
                 </StackPanel>
             </DockPanel>
@@ -349,6 +349,54 @@
                                 </WrapPanel>
                                 <TextBlock x:Name="DriversListText" Text="Драйверы ещё не добавлены" FontSize="11"
                                            Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,14,0,0"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource CardStyle}" Margin="0,16,0,16">
+                            <StackPanel>
+                                <TextBlock Text="Обновления и пакеты Windows (CAB / MSU)" FontSize="18" FontWeight="Bold"/>
+                                <TextBlock Text="Добавляйте локальные пакеты обслуживания в смонтированный WIM. Отдельные CAB/MSU выполняются по очереди; папку можно передать одной операцией DISM, чтобы обработать связанные checkpoint cumulative updates вместе."
+                                           FontSize="11" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" LineHeight="17" Margin="0,5,0,14"/>
+                                <WrapPanel>
+                                    <Button x:Name="AddWindowsUpdatePackagesButton" Style="{StaticResource PrimaryButton}" Content="Добавить CAB / MSU" Click="AddWindowsUpdatePackages_Click" Margin="0,0,8,8"/>
+                                    <Button x:Name="AddWindowsUpdateFolderButton" Style="{StaticResource SecondaryButton}" Content="Добавить папку набора" Click="AddWindowsUpdateFolder_Click" Margin="0,0,8,8"/>
+                                    <Button x:Name="RemoveWindowsUpdatePackagesButton" Style="{StaticResource SecondaryButton}" Content="Удалить выбранные" Click="RemoveWindowsUpdatePackages_Click" Margin="0,0,8,8"/>
+                                </WrapPanel>
+                                <WrapPanel>
+                                    <Button x:Name="MoveWindowsUpdatePackageUpButton" Style="{StaticResource SecondaryButton}" Content="Выше по очереди" Click="MoveWindowsUpdatePackageUp_Click" Margin="0,0,8,8"/>
+                                    <Button x:Name="MoveWindowsUpdatePackageDownButton" Style="{StaticResource SecondaryButton}" Content="Ниже по очереди" Click="MoveWindowsUpdatePackageDown_Click" Margin="0,0,8,8"/>
+                                    <Button x:Name="ApplyWindowsUpdatePackagesButton" Style="{StaticResource PrimaryButton}" Content="Интегрировать в WIM" Click="ApplyWindowsUpdatePackages_Click" Margin="0,0,8,8" IsEnabled="False"/>
+                                </WrapPanel>
+                                <DataGrid x:Name="WindowsUpdatePackagesGrid" AutoGenerateColumns="False" CanUserAddRows="False"
+                                          CanUserDeleteRows="False" IsReadOnly="False" SelectionMode="Extended"
+                                          HeadersVisibility="Column" GridLinesVisibility="Horizontal" MinHeight="130"
+                                          MaxHeight="230" Margin="0,8,0,0">
+                                    <DataGrid.Columns>
+                                        <DataGridCheckBoxColumn Header="Вкл." Binding="{Binding IsEnabled, UpdateSourceTrigger=PropertyChanged}" Width="48"/>
+                                        <DataGridTextColumn Header="Источник" Binding="{Binding DisplayName}" IsReadOnly="True" Width="3*"/>
+                                        <DataGridTextColumn Header="Тип" Binding="{Binding PackageType}" IsReadOnly="True" Width="85"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <TextBlock x:Name="UpdatePackagesSummary" Text="Очередь CAB/MSU пуста." FontSize="10"
+                                           Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,9,0,0"/>
+                                <Border Background="{DynamicResource AppBackground}" CornerRadius="10" Padding="12" Margin="0,12,0,0">
+                                    <TextBlock Text="Важно: DISM проверяет применимость, но не выполняет полный анализ всех межпакетных зависимостей. Не смешивайте несвязанные наборы в одной папке. Для Windows 11 24H2 и новее, если накопительное обновление требует checkpoint-пакеты, поместите только необходимые checkpoint CAB/MSU и целевой пакет в одну папку и добавьте её целиком. WinForge не скачивает обновления и не отключает проверку применимости."
+                                               FontSize="10" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" LineHeight="17"/>
+                                </Border>
+                                <WrapPanel Margin="0,15,0,0">
+                                    <Button x:Name="RefreshServicedPackagesButton" Style="{StaticResource SecondaryButton}" Content="Проверить пакеты образа" Click="RefreshServicedPackages_Click" Margin="0,0,8,8" IsEnabled="False"/>
+                                </WrapPanel>
+                                <DataGrid x:Name="ServicedPackagesGrid" AutoGenerateColumns="False" IsReadOnly="True"
+                                          CanUserAddRows="False" HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                                          MinHeight="110" MaxHeight="230" Margin="0,4,0,0">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Идентификатор пакета DISM" Binding="{Binding Identity}" Width="3*"/>
+                                        <DataGridTextColumn Header="Тип обновления" Binding="{Binding ReleaseType}" Width="2*"/>
+                                        <DataGridTextColumn Header="Состояние" Binding="{Binding StateLabel}" Width="1.2*"/>
+                                        <DataGridTextColumn Header="Дата установки" Binding="{Binding InstallTime}" Width="1.4*"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <TextBlock x:Name="ServicedPackagesSummary" Text="Смонтируйте WIM, чтобы прочитать установленные пакеты."
+                                           FontSize="10" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,9,0,0"/>
                             </StackPanel>
                         </Border>
                         <Border Style="{StaticResource CardStyle}" Margin="0,16,0,16">

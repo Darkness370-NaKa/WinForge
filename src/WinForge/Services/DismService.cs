@@ -266,6 +266,45 @@ public sealed class DismService(CommandRunner runner)
         result.EnsureSuccess($"Интеграция драйверов {displayName}");
     }
 
+    public async Task AddOperatingSystemPackageAsync(
+        string mountDirectory,
+        string packagePath,
+        Action<string>? log = null,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureAdministrator();
+        if (!Directory.Exists(mountDirectory))
+            throw new DirectoryNotFoundException($"Папка смонтированного образа не найдена: {mountDirectory}");
+        var package = WindowsUpdatePackagePlanner.CreatePlan(
+            [new WindowsUpdatePackage { FilePath = packagePath }]).Single();
+        log?.Invoke(package.IsDirectory
+            ? $"Интеграция набора Windows Update ({package.PackageCount} CAB/MSU): {package.Path}"
+            : $"Интеграция пакета Windows Update: {Path.GetFileName(package.Path)}");
+        var result = await runner.RunAsync(DismPath,
+        [
+            "/English", $"/Image:{Path.GetFullPath(mountDirectory)}",
+            "/Add-Package", $"/PackagePath:{package.Path}", "/NoRestart"
+        ], cancellationToken: cancellationToken);
+        var displayName = Path.GetFileName(package.Path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+        result.EnsureSuccess($"Интеграция Windows Update: {displayName}");
+    }
+
+    public async Task<IReadOnlyList<WindowsServicedPackage>> GetServicedPackagesAsync(
+        string mountDirectory,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureAdministrator();
+        if (!Directory.Exists(mountDirectory))
+            throw new DirectoryNotFoundException($"Папка смонтированного образа не найдена: {mountDirectory}");
+        var result = await runner.RunAsync(DismPath,
+        [
+            "/English", $"/Image:{Path.GetFullPath(mountDirectory)}",
+            "/Get-Packages", "/Format:List"
+        ], cancellationToken: cancellationToken);
+        result.EnsureSuccess("Получение списка установленных пакетов образа");
+        return WindowsServicedPackageParser.Parse(result.StandardOutput);
+    }
+
     public async Task<IReadOnlyList<WindowsOptionalFeature>> GetOptionalFeaturesAsync(
         string mountDirectory,
         CancellationToken cancellationToken = default)

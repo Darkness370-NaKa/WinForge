@@ -8,9 +8,13 @@
   <ItemGroup>
     <Compile Include="../../src/WinForge/Models/ProvisionedAppxPackage.cs" Link="Models/ProvisionedAppxPackage.cs" />
     <Compile Include="../../src/WinForge/Models/WindowsOptionalFeature.cs" Link="Models/WindowsOptionalFeature.cs" />
+    <Compile Include="../../src/WinForge/Models/WindowsUpdatePackage.cs" Link="Models/WindowsUpdatePackage.cs" />
+    <Compile Include="../../src/WinForge/Models/WindowsServicedPackage.cs" Link="Models/WindowsServicedPackage.cs" />
     <Compile Include="../../src/WinForge/Services/AppxDependencyAnalyzer.cs" Link="Services/AppxDependencyAnalyzer.cs" />
     <Compile Include="../../src/WinForge/Services/ProvisionedAppxPackageParser.cs" Link="Services/ProvisionedAppxPackageParser.cs" />
     <Compile Include="../../src/WinForge/Services/WindowsOptionalFeatureParser.cs" Link="Services/WindowsOptionalFeatureParser.cs" />
+    <Compile Include="../../src/WinForge/Services/WindowsUpdatePackagePlanner.cs" Link="Services/WindowsUpdatePackagePlanner.cs" />
+    <Compile Include="../../src/WinForge/Services/WindowsServicedPackageParser.cs" Link="Services/WindowsServicedPackageParser.cs" />
     <Compile Include="../../src/WinForge/Models/HyperVTestPlan.cs" Link="Models/HyperVTestPlan.cs" />
     <Compile Include="../../src/WinForge/Services/HyperVTestPlanner.cs" Link="Services/HyperVTestPlanner.cs" />
     <Compile Include="../../src/WinForge/Models/WindowsSetupOptions.cs" Link="Models/WindowsSetupOptions.cs" />

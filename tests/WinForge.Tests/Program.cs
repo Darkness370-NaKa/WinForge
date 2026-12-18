@@ -295,6 +295,66 @@ try
     Assert(File.Exists(userAnswerPath) && File.ReadAllText(userAnswerPath) == "<unattend />",
         "user-created Autounattend.xml must remain unchanged when the feature is disabled");
 
+    var updatesRoot = Path.Combine(tempRoot, "WindowsUpdates");
+    var updateFolder = Path.Combine(updatesRoot, "CheckpointSet");
+    Directory.CreateDirectory(updateFolder);
+    var checkpointCab = Path.Combine(updateFolder, "checkpoint.cab");
+    var targetMsu = Path.Combine(updateFolder, "windows11-kb.msu");
+    File.WriteAllText(checkpointCab, "cab");
+    File.WriteAllText(targetMsu, "msu");
+    File.WriteAllText(Path.Combine(updateFolder, "readme.txt"), "not a package");
+    var groupedPlan = WindowsUpdatePackagePlanner.CreatePlan([new WindowsUpdatePackage { FilePath = updateFolder }]);
+    Assert(groupedPlan.Count == 1 && groupedPlan[0].IsDirectory && groupedPlan[0].PackageCount == 2,
+        "an update folder must stay grouped as one DISM operation and count nested CAB/MSU files");
+    var singlePackagePlan = WindowsUpdatePackagePlanner.CreatePlan([new WindowsUpdatePackage { FilePath = targetMsu }]);
+    Assert(singlePackagePlan.Count == 1 && !singlePackagePlan[0].IsDirectory &&
+           singlePackagePlan[0].Path == Path.GetFullPath(targetMsu), "a standalone MSU must produce one servicing operation");
+    var disabledPlan = WindowsUpdatePackagePlanner.CreatePlan([
+        new WindowsUpdatePackage { FilePath = Path.Combine(updatesRoot, "disabled.msu"), IsEnabled = false }]);
+    Assert(disabledPlan.Count == 0, "disabled update entries must not be validated or installed");
+    var overlapRejected = false;
+    try
+    {
+        WindowsUpdatePackagePlanner.CreatePlan([
+            new WindowsUpdatePackage { FilePath = updateFolder },
+            new WindowsUpdatePackage { FilePath = targetMsu }]);
+    }
+    catch (InvalidDataException) { overlapRejected = true; }
+    Assert(overlapRejected, "a package cannot be scheduled both through its folder and as a separate entry");
+    var extensionRejected = false;
+    try
+    {
+        WindowsUpdatePackagePlanner.CreatePlan([new WindowsUpdatePackage { FilePath = Path.Combine(updateFolder, "readme.txt") }]);
+    }
+    catch (InvalidDataException) { extensionRejected = true; }
+    Assert(extensionRejected, "only CAB and MSU package files may be serviced");
+    var emptyFolderRejected = false;
+    try
+    {
+        var emptyFolder = Path.Combine(updatesRoot, "Empty");
+        Directory.CreateDirectory(emptyFolder);
+        WindowsUpdatePackagePlanner.CreatePlan([new WindowsUpdatePackage { FilePath = emptyFolder }]);
+    }
+    catch (InvalidDataException) { emptyFolderRejected = true; }
+    Assert(emptyFolderRejected, "empty package folders must be rejected");
+    const string servicedPackagesOutput = """
+        Package Identity : Package_for_KB1234567~31bf3856ad364e35~amd64~~10.0.1.2
+        State : Installed
+        Release Type : Security Update
+        Install Time : 12/01/2026 03:00 PM
+
+        Package Identity : Package_for_KB7654321~31bf3856ad364e35~amd64~~10.0.1.0
+        State : Superseded
+        Release Type : Update
+        Install Time : Unknown
+        """;
+    var servicedPackages = WindowsServicedPackageParser.Parse(servicedPackagesOutput);
+    Assert(servicedPackages.Count == 2, "DISM package inventory must parse multiple package blocks");
+    Assert(servicedPackages[0].IsInstalled && servicedPackages[0].StateLabel == "Установлен",
+        "installed package state must be recognized");
+    Assert(servicedPackages[0].ReleaseType == "Security Update" && servicedPackages[1].StateLabel == "Заменён",
+        "release type and superseded package state must be retained");
+
     Console.WriteLine("PASS: Split WIM segment ordering and gap detection");
     Console.WriteLine("PASS: Autounattend generation and validation");
     Console.WriteLine("PASS: user Autounattend protection and generated file cleanup");
@@ -307,6 +367,8 @@ try
     Console.WriteLine("PASS: Framework/resource/system package protection");
     Console.WriteLine("PASS: DISM provisioned Appx parser");
     Console.WriteLine("PASS: DISM optional feature parser");
+    Console.WriteLine("PASS: CAB/MSU update queue validation and checkpoint grouping");
+    Console.WriteLine("PASS: DISM serviced package inventory parser");
     Console.WriteLine("All WinForge tests passed.");
 }
 finally

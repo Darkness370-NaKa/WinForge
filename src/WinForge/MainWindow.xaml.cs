@@ -31,6 +31,7 @@ public partial class MainWindow : Window
 
     private List<ProvisionedAppxPackage> _provisionedAppxPackages = [];
     private List<WindowsOptionalFeature> _optionalFeatures = [];
+    private List<WindowsServicedPackage> _servicedPackages = [];
 
     private string? _projectFilePath;
     private string? _sourceInstallImagePath;
@@ -701,12 +702,18 @@ public partial class MainWindow : Window
             ValidateBuildButton, BuildIsoButton, VerifyIsoButton,
             CheckHyperVHostButton, SelectHyperVTestIsoButton, CreateHyperVTestVmButton,
             StartHyperVTestVmButton, SaveHyperVTestReportButton,
-            SaveAnswerFileButton
+            SaveAnswerFileButton,
+            AddWindowsUpdatePackagesButton, AddWindowsUpdateFolderButton,
+            RemoveWindowsUpdatePackagesButton, MoveWindowsUpdatePackageUpButton,
+            MoveWindowsUpdatePackageDownButton, ApplyWindowsUpdatePackagesButton,
+            RefreshServicedPackagesButton
         };
 
         foreach (var control in controls)
             control.IsEnabled = !value;
 
+        WindowsUpdatePackagesGrid.IsEnabled = !value;
+        ServicedPackagesGrid.IsEnabled = !value;
         UpdateHyperVTestUi();
     }
 
@@ -744,6 +751,11 @@ public partial class MainWindow : Window
             _optionalFeatures = [];
             OptionalFeaturesGrid.ItemsSource = null;
             OptionalFeaturesSummary.Text = "Сначала смонтируйте WIM и выполните сканирование компонентов.";
+            _servicedPackages = [];
+            ServicedPackagesGrid.ItemsSource = null;
+            ServicedPackagesSummary.Text = "Смонтируйте WIM, чтобы прочитать установленные пакеты.";
+            RefreshServicedPackagesButton.IsEnabled = false;
+            ApplyWindowsUpdatePackagesButton.IsEnabled = false;
             VerifyIsoButton.IsEnabled = !_busy;
             ImageWorkspaceStatusText.Text = "Рабочий образ пока не подготовлен.";
             ImageWorkspacePathText.Text = "Папка проекта появится после монтирования.";
@@ -776,6 +788,8 @@ public partial class MainWindow : Window
             RefreshOptionalFeaturesButton.IsEnabled = !_busy;
             EnableSelectedOptionalFeaturesButton.IsEnabled = !_busy && _optionalFeatures.Count > 0;
             DisableSelectedOptionalFeaturesButton.IsEnabled = !_busy && _optionalFeatures.Count > 0;
+            RefreshServicedPackagesButton.IsEnabled = !_busy;
+            ApplyWindowsUpdatePackagesButton.IsEnabled = !_busy && _profile.UpdatePackages.Any(package => package.IsEnabled);
             ValidateBuildButton.IsEnabled = false;
             VerifyIsoButton.IsEnabled = !_busy;
             CommitImageButton.IsEnabled = !_busy;
@@ -790,6 +804,11 @@ public partial class MainWindow : Window
             _optionalFeatures = [];
             OptionalFeaturesGrid.ItemsSource = null;
             OptionalFeaturesSummary.Text = "Смонтируйте WIM и выполните сканирование компонентов.";
+            _servicedPackages = [];
+            ServicedPackagesGrid.ItemsSource = null;
+            ServicedPackagesSummary.Text = "Смонтируйте WIM, чтобы прочитать установленные пакеты.";
+            RefreshServicedPackagesButton.IsEnabled = false;
+            ApplyWindowsUpdatePackagesButton.IsEnabled = false;
             ImageWorkspaceStatusText.Text = $"WIM готов к сборке: {_workspace.SelectedImageName}";
             BuildReadinessText.Text = "Рабочий WIM сохранён. Установите Windows ADK (Deployment Tools), если oscdimg.exe ещё не установлен, и создайте ISO.";
             ApplyDriversButton.IsEnabled = false;
@@ -924,6 +943,171 @@ public partial class MainWindow : Window
         AddUnique(_profile.Drivers, [dialog.FolderName]);
         RefreshUi();
         SaveIfProjectHasPath();
+    }
+
+    private void AddWindowsUpdatePackages_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Добавить пакеты Windows Update",
+            Filter = "Пакеты Windows Update (*.msu;*.cab)|*.msu;*.cab",
+            Multiselect = true, CheckFileExists = true
+        };
+        if (dialog.ShowDialog(this) != true) return;
+        var added = 0;
+        foreach (var file in dialog.FileNames)
+            if (TryAddWindowsUpdatePackage(file)) added++;
+        RefreshWindowsUpdatePackagesUi();
+        SaveIfProjectHasPath();
+        Log($"В очередь Windows Update добавлено файлов: {added}.");
+    }
+
+    private void AddWindowsUpdateFolder_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFolderDialog { Title = "Выберите папку с пакетами CAB/MSU (например, набор checkpoint updates)" };
+        if (dialog.ShowDialog(this) != true || !TryAddWindowsUpdatePackage(dialog.FolderName)) return;
+        RefreshWindowsUpdatePackagesUi();
+        SaveIfProjectHasPath();
+        Log($"В очередь добавлен набор обновлений: {dialog.FolderName}");
+    }
+
+    private bool TryAddWindowsUpdatePackage(string path)
+    {
+        try
+        {
+            var candidate = new WindowsUpdatePackage { FilePath = Path.GetFullPath(path) };
+            _ = WindowsUpdatePackagePlanner.CreatePlan(_profile.UpdatePackages.Append(candidate));
+            _profile.UpdatePackages.Add(candidate);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException)
+        {
+            Log($"Источник обновления пропущен ({path}): {ex.Message}");
+            MessageBox.Show(this, ex.Message, "Пакет Windows Update не добавлен",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return false;
+        }
+    }
+
+    private void RemoveWindowsUpdatePackages_Click(object sender, RoutedEventArgs e)
+    {
+        var selected = WindowsUpdatePackagesGrid.SelectedItems.Cast<WindowsUpdatePackage>().ToList();
+        if (selected.Count == 0)
+        {
+            MessageBox.Show(this, "Выберите один или несколько источников обновлений.",
+                "Ничего не выбрано", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        foreach (var package in selected) _profile.UpdatePackages.Remove(package);
+        RefreshWindowsUpdatePackagesUi();
+        SaveIfProjectHasPath();
+    }
+
+    private void MoveWindowsUpdatePackageUp_Click(object sender, RoutedEventArgs e) => MoveSelectedWindowsUpdatePackage(-1);
+    private void MoveWindowsUpdatePackageDown_Click(object sender, RoutedEventArgs e) => MoveSelectedWindowsUpdatePackage(1);
+
+    private void MoveSelectedWindowsUpdatePackage(int offset)
+    {
+        if (WindowsUpdatePackagesGrid.SelectedItems.Count != 1 ||
+            WindowsUpdatePackagesGrid.SelectedItem is not WindowsUpdatePackage selected)
+        {
+            MessageBox.Show(this, "Для изменения порядка выберите ровно одну строку.",
+                "Выберите один источник", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        var current = _profile.UpdatePackages.IndexOf(selected);
+        var target = current + offset;
+        if (current < 0 || target < 0 || target >= _profile.UpdatePackages.Count) return;
+        _profile.UpdatePackages.RemoveAt(current);
+        _profile.UpdatePackages.Insert(target, selected);
+        RefreshWindowsUpdatePackagesUi();
+        WindowsUpdatePackagesGrid.SelectedItem = selected;
+        SaveIfProjectHasPath();
+    }
+
+    private void RefreshWindowsUpdatePackagesUi()
+    {
+        WindowsUpdatePackagesGrid.ItemsSource = null;
+        WindowsUpdatePackagesGrid.ItemsSource = _profile.UpdatePackages;
+        var enabled = _profile.UpdatePackages.Count(package => package.IsEnabled);
+        UpdatePackagesSummary.Text = _profile.UpdatePackages.Count == 0
+            ? "Очередь пуста. Добавьте отдельные CAB/MSU или папку с набором обновлений."
+            : $"Источников: {_profile.UpdatePackages.Count}; включено: {enabled}. Порядок строк — порядок обслуживания.";
+        RemoveWindowsUpdatePackagesButton.IsEnabled = !_busy && _profile.UpdatePackages.Count > 0;
+        MoveWindowsUpdatePackageUpButton.IsEnabled = !_busy && _profile.UpdatePackages.Count > 1;
+        MoveWindowsUpdatePackageDownButton.IsEnabled = !_busy && _profile.UpdatePackages.Count > 1;
+        ApplyWindowsUpdatePackagesButton.IsEnabled = !_busy && _workspace?.IsMounted == true && enabled > 0;
+    }
+
+    private async void ApplyWindowsUpdatePackages_Click(object sender, RoutedEventArgs e)
+    {
+        if (_workspace?.IsMounted != true)
+        {
+            MessageBox.Show(this, "Сначала подготовьте и смонтируйте рабочий WIM.",
+                "Нет смонтированного образа", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        IReadOnlyList<WindowsUpdatePackagePlanItem> plan;
+        try { plan = WindowsUpdatePackagePlanner.CreatePlan(_profile.UpdatePackages); }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "Очередь обновлений не прошла проверку",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        if (plan.Count == 0)
+        {
+            MessageBox.Show(this, "Нет включённых источников CAB/MSU для интеграции.",
+                "Очередь пуста", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        var preview = string.Join(Environment.NewLine, plan.Take(12).Select((item, index) =>
+            $"{index + 1}. {Path.GetFileName(item.Path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))} — " +
+            (item.IsDirectory ? $"папка, пакетов: {item.PackageCount}" : Path.GetExtension(item.Path).TrimStart('.').ToUpperInvariant())));
+        if (plan.Count > 12) preview += $"{Environment.NewLine}… и ещё {plan.Count - 12}";
+        var answer = MessageBox.Show(this,
+            $"Интегрировать {plan.Count} источников в смонтированный офлайн-образ?\n\n{preview}\n\n" +
+            "DISM будет проверять применимость пакетов и WinForge остановит очередь при первой ошибке. " +
+            "Полная проверка зависимостей между пакетами не гарантируется. Для checkpoint cumulative updates Windows 11 24H2+ " +
+            "добавляйте папку с нужными checkpoint-пакетами и целевым обновлением одной строкой.\n\n" +
+            "Изменения попадут в рабочий WIM и сохранятся только после «Сохранить WIM».",
+            "Подтвердите обслуживание Windows Update", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+        if (answer != MessageBoxResult.Yes) return;
+        await RunBusyAsync(async () =>
+        {
+            for (var index = 0; index < plan.Count; index++)
+            {
+                var item = plan[index];
+                Log($"Обновление {index + 1}/{plan.Count}: {Path.GetFileName(item.Path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))}");
+                await _dismService.AddOperatingSystemPackageAsync(_workspace.MountPath, item.Path, Log);
+            }
+            Log("Все источники Windows Update обработаны. Обновляю список пакетов DISM для проверки.");
+            await LoadServicedPackagesAsync();
+            Log("Очередь Windows Update завершена. Проверьте состояния пакетов, затем сохраните WIM.");
+        });
+    }
+
+    private async Task LoadServicedPackagesAsync()
+    {
+        if (_workspace?.IsMounted != true)
+            throw new InvalidOperationException("Список пакетов можно читать только из смонтированного WIM.");
+        _servicedPackages = (await _dismService.GetServicedPackagesAsync(_workspace.MountPath)).ToList();
+        ServicedPackagesGrid.ItemsSource = null;
+        ServicedPackagesGrid.ItemsSource = _servicedPackages;
+        var installed = _servicedPackages.Count(package => package.IsInstalled);
+        ServicedPackagesSummary.Text =
+            $"Пакетов DISM: {_servicedPackages.Count}; установлено: {installed}; прочие состояния: {_servicedPackages.Count - installed}.";
+    }
+
+    private async void RefreshServicedPackages_Click(object sender, RoutedEventArgs e)
+    {
+        if (_workspace?.IsMounted != true)
+        {
+            MessageBox.Show(this, "Сначала смонтируйте рабочий WIM.",
+                "Нет смонтированного образа", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        await RunBusyAsync(LoadServicedPackagesAsync);
     }
 
     private static void AddUnique(List<string> target, IEnumerable<string> values)
@@ -1337,6 +1521,11 @@ public partial class MainWindow : Window
                     .OrderBy(x => x, StringComparer.OrdinalIgnoreCase));
             }
 
+            static string UpdatePackageList(ProjectProfile profile) =>
+                string.Join(", ", (profile.UpdatePackages ?? []).Select(package =>
+                    $"{Path.GetFileName(package.FilePath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))} [{(package.IsEnabled ? "вкл" : "выкл")}]")
+                    .OrderBy(value => value, StringComparer.OrdinalIgnoreCase));
+
             static string TweakList(ProjectProfile profile)
             {
                 var enabled = new List<string>();
@@ -1360,6 +1549,7 @@ public partial class MainWindow : Window
             Compare("Шрифты", FileList(left.Fonts), FileList(right.Fonts));
             Compare("Драйверы", DriverList(left), DriverList(right));
             Compare("Установщики", InstallerList(left), InstallerList(right));
+            Compare("Пакеты Windows Update", UpdatePackageList(left), UpdatePackageList(right));
             Compare("Удалённые Appx", FileList(left.RemovedAppxPackages), FileList(right.RemovedAppxPackages));
             Compare("Отключённые компоненты", FileList(left.DisabledOptionalFeatures), FileList(right.DisabledOptionalFeatures));
             Compare("Включённые компоненты", FileList(left.EnabledOptionalFeatures), FileList(right.EnabledOptionalFeatures));
@@ -1515,6 +1705,7 @@ public partial class MainWindow : Window
         _profile.Fonts = source.Fonts ?? [];
         _profile.Installers = source.Installers ?? [];
         _profile.InstallerPackages = source.InstallerPackages ?? [];
+        _profile.UpdatePackages = source.UpdatePackages ?? [];
         if (_profile.InstallerPackages.Count == 0 && _profile.Installers.Count > 0)
         {
             _profile.InstallerPackages = _profile.Installers
@@ -1593,6 +1784,7 @@ public partial class MainWindow : Window
                 System.Globalization.CultureInfo.InvariantCulture);
 
             InstallerPackagesGrid.ItemsSource = _profile.InstallerPackages;
+            RefreshWindowsUpdatePackagesUi();
         }
         finally
         {
@@ -1620,7 +1812,7 @@ public partial class MainWindow : Window
     private void About_Click(object sender, RoutedEventArgs e)
     {
         MessageBox.Show(this,
-            "WinForge 0.7.0\n\nИнструмент для подготовки собственных образов Windows.\n\nПоддерживаются WIM/ESD, рекурсивная интеграция INF-драйверов, анализ Appx-зависимостей и безопасное снятие provisioning, управление optional features, обои, шрифты, офлайн-настройки реестра, автоматическая установка EXE/MSI через $OEM$, сравнение профилей и проверка готового ISO через read-only mount и DISM, запуск ISO в изолированной Hyper-V VM, per-user Appx cleanup, split-WIM и генерация Autounattend.xml.",
+            "WinForge 0.8.0\n\nИнструмент для подготовки собственных образов Windows.\n\nПоддерживаются WIM/ESD, рекурсивная интеграция INF-драйверов, анализ Appx-зависимостей и безопасное снятие provisioning, управление optional features, обои, шрифты, офлайн-настройки реестра, автоматическая установка EXE/MSI через $OEM$, сравнение профилей и проверка готового ISO через read-only mount и DISM, запуск ISO в изолированной Hyper-V VM, per-user Appx cleanup, split-WIM и генерация Autounattend.xml.",
             "О WinForge", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
@@ -1645,6 +1837,7 @@ public sealed class ProjectProfile
     public List<string> Fonts { get; set; } = [];
     public List<string> Installers { get; set; } = [];
     public List<InstallerPackage> InstallerPackages { get; set; } = [];
+    public List<WindowsUpdatePackage> UpdatePackages { get; set; } = [];
     public List<string> Drivers { get; set; } = [];
     public List<string> RemovedAppxPackages { get; set; } = [];
     public List<string> DisabledOptionalFeatures { get; set; } = [];
