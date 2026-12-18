@@ -283,25 +283,23 @@
                     <StackPanel>
                         <Border Style="{StaticResource CardStyle}" Margin="0,0,0,16">
                             <StackPanel>
-                                <TextBlock Text="Параметры будущего образа" FontSize="19" FontWeight="Bold"/>
-                                <TextBlock Text="Отметьте настройки, которые хотите применить к офлайн-образу на следующих этапах разработки."
+                                <TextBlock Text="Персональные настройки Windows" FontSize="19" FontWeight="Bold"/>
+                                <TextBlock Text="Настройки применяются к офлайн-образу и профилю Default. Выберите нужные параметры, смонтируйте WIM и нажмите «Применить настройки»."
                                            FontSize="11" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,5,0,14"/>
-                                <Border Background="#FFF7E8" CornerRadius="10" Padding="12" Margin="0,0,0,12">
-                                    <TextBlock Text="Важно: сейчас эти переключатели только сохраняются в проекте. Они не отключают защиту текущего компьютера и пока не изменяют ISO."
-                                               Foreground="#805A16" FontSize="11" TextWrapping="Wrap" LineHeight="17"/>
-                                </Border>
-                                <CheckBox x:Name="DisableFirewallBox" Content="Отключить брандмауэр Windows в целевом образе" Tag="DisableFirewall" Checked="Setting_Changed" Unchecked="Setting_Changed"/>
-                                <CheckBox x:Name="DisableDefenderBox" Content="Отключить Microsoft Defender в целевом образе" Tag="DisableDefender" Checked="Setting_Changed" Unchecked="Setting_Changed"/>
-                                <CheckBox x:Name="LimitDiagnosticsBox" Content="Ограничить диагностические данные" Tag="LimitDiagnostics" Checked="Setting_Changed" Unchecked="Setting_Changed"/>
-                                <CheckBox x:Name="RemoveOneDriveBox" Content="Удалить OneDrive из целевого образа" Tag="RemoveOneDrive" Checked="Setting_Changed" Unchecked="Setting_Changed"/>
-                                <CheckBox x:Name="DisableConsumerFeaturesBox" Content="Отключить потребительские рекомендации" Tag="DisableConsumerFeatures" Checked="Setting_Changed" Unchecked="Setting_Changed"/>
+                                <CheckBox x:Name="ShowFileExtensionsBox" Content="Показывать расширения файлов" Tag="ShowFileExtensions" Checked="Setting_Changed" Unchecked="Setting_Changed"/>
+                                <CheckBox x:Name="ShowHiddenFilesBox" Content="Показывать скрытые и защищённые системные файлы" Tag="ShowHiddenFiles" Checked="Setting_Changed" Unchecked="Setting_Changed"/>
+                                <CheckBox x:Name="DarkModeBox" Content="Включить тёмный режим для новых профилей" Tag="DarkMode" Checked="Setting_Changed" Unchecked="Setting_Changed"/>
+                                <CheckBox x:Name="LimitDiagnosticsBox" Content="Установить обязательный минимум диагностики (где поддерживается)" Tag="LimitDiagnostics" Checked="Setting_Changed" Unchecked="Setting_Changed"/>
+                                <CheckBox x:Name="DisableConsumerFeaturesBox" Content="Отключить потребительские рекомендации Windows" Tag="DisableConsumerFeatures" Checked="Setting_Changed" Unchecked="Setting_Changed"/>
+                                <Button x:Name="ApplyTweaksButton" Style="{StaticResource PrimaryButton}" Content="Применить настройки к смонтированному образу"
+                                        Click="ApplyTweaks_Click" HorizontalAlignment="Left" Margin="0,16,0,0"/>
                             </StackPanel>
                         </Border>
-                        <Border Style="{StaticResource CardStyle}">
+                        <Border Background="#FFF7E8" CornerRadius="12" Padding="15">
                             <StackPanel>
-                                <TextBlock Text="Подход WinForge" FontSize="16" FontWeight="Bold"/>
-                                <TextBlock Text="Каждый системный твик будет иметь описание, ожидаемый эффект и предупреждение о возможных последствиях. Изменения будут применяться только к выбранной копии образа."
-                                           FontSize="12" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" LineHeight="19" Margin="0,7,0,0"/>
+                                <TextBlock Text="Безопасность системы" FontSize="14" FontWeight="Bold" Foreground="#805A16"/>
+                                <TextBlock Text="WinForge не отключает Microsoft Defender и брандмауэр одной кнопкой. Эти механизмы защищают компьютер и сеть. Настройки приватности и интерфейса выше применяются отдельно и только к выбранному офлайн-образу."
+                                           FontSize="11" Foreground="#805A16" TextWrapping="Wrap" LineHeight="18" Margin="0,6,0,0"/>
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -312,18 +310,36 @@
                     <StackPanel>
                         <Border Style="{StaticResource CardStyle}" Margin="0,0,0,16">
                             <StackPanel>
-                                <TextBlock Text="Установщики программ" FontSize="18" FontWeight="Bold"/>
-                                <TextBlock Text="Соберите список приложений для автоматической установки после установки Windows."
-                                           FontSize="11" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,5,0,14"/>
-                                <Button Style="{StaticResource SecondaryButton}" Content="Добавить EXE / MSI" Click="AddInstallers_Click" HorizontalAlignment="Left"/>
-                                <TextBlock x:Name="InstallersListText" Text="Установщики ещё не добавлены" FontSize="11"
-                                           Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,14,0,0"/>
+                                <TextBlock Text="Автоматическая установка программ" FontSize="19" FontWeight="Bold"/>
+                                <TextBlock Text="Выбранные установщики будут добавлены в $OEM$ и запущены Windows после первого этапа установки через SetupComplete.cmd."
+                                           FontSize="11" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" LineHeight="17" Margin="0,5,0,14"/>
+                                <WrapPanel>
+                                    <Button Style="{StaticResource PrimaryButton}" Content="Добавить EXE / MSI" Click="AddInstallers_Click" Margin="0,0,8,8"/>
+                                    <Button Style="{StaticResource SecondaryButton}" Content="Удалить выбранные" Click="RemoveInstallers_Click" Margin="0,0,8,8"/>
+                                </WrapPanel>
+                                <DataGrid x:Name="InstallerPackagesGrid" AutoGenerateColumns="False" CanUserAddRows="False"
+                                          CanUserDeleteRows="False" IsReadOnly="False" SelectionMode="Extended"
+                                          HeadersVisibility="Column" GridLinesVisibility="Horizontal" MinHeight="150"
+                                          MaxHeight="270" Margin="0,8,0,0">
+                                    <DataGrid.Columns>
+                                        <DataGridCheckBoxColumn Header="Вкл." Binding="{Binding IsEnabled, UpdateSourceTrigger=PropertyChanged}" Width="48"/>
+                                        <DataGridTextColumn Header="Установщик" Binding="{Binding FileName}" IsReadOnly="True" Width="2*"/>
+                                        <DataGridTextColumn Header="Тип" Binding="{Binding Type}" IsReadOnly="True" Width="55"/>
+                                        <DataGridTextColumn Header="Тихие аргументы" Binding="{Binding Arguments, UpdateSourceTrigger=PropertyChanged}" Width="3*"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <TextBlock x:Name="InstallersListText" Text="Установщики ещё не добавлены" FontSize="10"
+                                           Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,9,0,0"/>
+                                <Border Background="{DynamicResource AppBackground}" CornerRadius="10" Padding="12" Margin="0,12,0,0">
+                                    <TextBlock Text="Подсказка: для MSI WinForge автоматически добавляет /qn /norestart. Для EXE укажите тихие ключи производителя, например /S или /VERYSILENT. SetupComplete запускается от имени SYSTEM; установщики должны поддерживать системную установку."
+                                               FontSize="10" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" LineHeight="17"/>
+                                </Border>
                             </StackPanel>
                         </Border>
                         <Border Style="{StaticResource CardStyle}">
                             <StackPanel>
                                 <TextBlock Text="Драйверы" FontSize="18" FontWeight="Bold"/>
-                                <TextBlock Text="Добавьте INF-файлы драйверов для последующей интеграции в образ."
+                                <TextBlock Text="Добавьте INF-файлы драйверов для интеграции в смонтированный WIM."
                                            FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,5,0,14"/>
                                 <Button Style="{StaticResource SecondaryButton}" Content="Добавить INF-драйверы" Click="AddDrivers_Click" HorizontalAlignment="Left"/>
                                 <TextBlock x:Name="DriversListText" Text="Драйверы ещё не добавлены" FontSize="11"
