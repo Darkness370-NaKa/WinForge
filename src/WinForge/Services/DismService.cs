@@ -97,23 +97,106 @@ public sealed class DismService(CommandRunner runner)
 
     public async Task AddDriverAsync(
         string mountDirectory,
-        string infFile,
+        string driverPath,
         Action<string>? log = null,
         CancellationToken cancellationToken = default)
     {
         EnsureAdministrator();
-        if (!File.Exists(infFile) || !string.Equals(Path.GetExtension(infFile), ".inf", StringComparison.OrdinalIgnoreCase))
-            throw new FileNotFoundException("Выбранный файл драйвера INF не найден.", infFile);
 
-        log?.Invoke($"Интеграция драйвера: {Path.GetFileName(infFile)}");
-        var result = await runner.RunAsync(DismPath,
-        [
+        var isDirectory = Directory.Exists(driverPath);
+        if (!isDirectory &&
+            (!File.Exists(driverPath) || !string.Equals(Path.GetExtension(driverPath), ".inf", StringComparison.OrdinalIgnoreCase)))
+            throw new FileNotFoundException("Выберите существующую папку драйверов или INF-файл.", driverPath);
+
+        if (isDirectory && !Directory.EnumerateFiles(driverPath, "*.inf", SearchOption.AllDirectories).Any())
+            throw new InvalidDataException($"В папке не найдены INF-драйверы: {driverPath}");
+
+        var displayName = isDirectory ? Path.GetFileName(driverPath) : Path.GetFileName(driverPath);
+        log?.Invoke(isDirectory
+            ? $"Рекурсивная интеграция INF-драйверов из папки: {driverPath}"
+            : $"Интеграция драйвера: {displayName}");
+
+        var arguments = new List<string>
+        {
             $"/Image:{mountDirectory}",
             "/Add-Driver",
-            $"/Driver:{infFile}"
-        ], cancellationToken: cancellationToken);
+            $"/Driver:{driverPath}"
+        };
+        if (isDirectory)
+            arguments.Add("/Recurse");
 
-        result.EnsureSuccess($"Интеграция драйвера {Path.GetFileName(infFile)}");
+        var result = await runner.RunAsync(DismPath, arguments, cancellationToken: cancellationToken);
+        result.EnsureSuccess($"Интеграция драйверов {displayName}");
+    }
+
+    public async Task<IReadOnlyList<ProvisionedAppxPackage>> GetProvisionedAppxPackagesAsync(
+        string mountDirectory,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureAdministrator();
+        if (!Directory.Exists(mountDirectory))
+            throw new DirectoryNotFoundException($"Папка смонтированного образа не найдена: {mountDirectory}");
+
+        var result = await runner.RunAsync(DismPath,
+            ["/English", $"/Image:{mountDirectory}", "/Get-ProvisionedAppxPackages"],
+            cancellationToken: cancellationToken);
+        result.EnsureSuccess("Получение списка предустановленных Appx-пакетов");
+
+        return ParseProvisionedAppxPackages(result.StandardOutput);
+    }
+
+    public async Task RemoveProvisionedAppxPackageAsync(
+        string mountDirectory,
+        string packageName,
+        Action<string>? log = null,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureAdministrator();
+        if (!Directory.Exists(mountDirectory))
+            throw new DirectoryNotFoundException($"Папка смонтированного образа не найдена: {mountDirectory}");
+        if (string.IsNullOrWhiteSpace(packageName) || packageName.Any(char.IsControl))
+            throw new ArgumentException("Некорректное имя Appx-пакета.", nameof(packageName));
+
+        log?.Invoke($"Удаление предустановленного Appx-пакета: {packageName}");
+        var result = await runner.RunAsync(DismPath,
+        [
+            "/English",
+            $"/Image:{mountDirectory}",
+            "/Remove-ProvisionedAppxPackage",
+            $"/PackageName:{packageName}"
+        ], cancellationToken: cancellationToken);
+        result.EnsureSuccess($"Удаление Appx-пакета {packageName}");
+    }
+
+    private static IReadOnlyList<ProvisionedAppxPackage> ParseProvisionedAppxPackages(string output)
+    {
+        var matches = Regex.Matches(output, @"(?im)^\s*PackageName\s*:\s*(.+?)\s*$");
+        var packages = new List<ProvisionedAppxPackage>();
+
+        for (var i = 0; i < matches.Count; i++)
+        {
+            var start = matches[i].Index;
+            var end = i + 1 < matches.Count ? matches[i + 1].Index : output.Length;
+            var block = output[start..end];
+            var packageName = matches[i].Groups[1].Value.Trim();
+            if (string.IsNullOrWhiteSpace(packageName))
+                continue;
+
+            packages.Add(new ProvisionedAppxPackage
+            {
+                PackageName = packageName,
+                DisplayName = ReadField(block, "DisplayName") ?? "",
+                Version = ReadField(block, "Version") ?? "",
+                Architecture = ReadField(block, "Architecture") ?? "",
+                ResourceId = ReadField(block, "ResourceId") ?? ""
+            });
+        }
+
+        return packages
+            .GroupBy(x => x.PackageName, StringComparer.OrdinalIgnoreCase)
+            .Select(x => x.First())
+            .OrderBy(x => x.FriendlyName, StringComparer.OrdinalIgnoreCase)
+            .ToList();
     }
 
     public async Task UnmountImageAsync(
