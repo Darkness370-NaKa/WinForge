@@ -730,7 +730,7 @@ public partial class MainWindow : Window
             names += $"{Environment.NewLine}… и ещё {selected.Count - 12}";
 
         var answer = MessageBox.Show(this,
-            $"Удалить из смонтированного WIM {selected.Count} отмеченных provisioned Appx-пакетов?\n\n{names}\n\nЭто не удаляет приложения из текущей Windows, но может повлиять на Store, зависимости UWP и функции образа. Framework/resource-пакеты удаляйте только при полном понимании последствий.",
+            $"Снять предустановку для {selected.Count} отмеченных Appx-пакетов в смонтированном WIM?\n\n{names}\n\nПакеты не будут автоматически регистрироваться для новых профилей. Уже существующие профили, в которых приложение зарегистрировано, сохранят его; WinForge пока не выполняет отдельное удаление из каждого такого профиля. Операция может повлиять на Store, зависимости UWP и функции образа. Framework/resource-пакеты трогайте только при полном понимании последствий.",
             "Подтвердите удаление Appx", MessageBoxButton.YesNo, MessageBoxImage.Warning);
         if (answer != MessageBoxResult.Yes) return;
 
