@@ -4,6 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f4f6fb" id="theme-color-meta">
+  <link rel="icon" type="image/svg+xml" href="./assets/winforge-icon.svg">
+  <link rel="apple-touch-icon" href="./assets/winforge-icon.svg">
   <meta name="description" content="WinForge — дружелюбная рабочая среда для подготовки собственных образов Windows.">
   <title>WinForge — соберите свою Windows</title>
   <style>
@@ -17,7 +19,7 @@
     .wrap{width:min(1160px,calc(100% - 48px));margin:auto}
     header{min-height:82px;display:flex;align-items:center;justify-content:space-between;gap:24px}
     .brand{display:flex;align-items:center;gap:12px;font-weight:800;font-size:20px;letter-spacing:-.55px;white-space:nowrap}
-    .mark{width:40px;height:40px;border-radius:13px;background:linear-gradient(135deg,#716af6,#4039ba);display:grid;place-items:center;color:#fff;font-size:21px;box-shadow:0 8px 20px rgba(81,72,211,.22)}
+    .mark{width:40px;height:40px;border-radius:13px;display:grid;place-items:center;overflow:hidden;box-shadow:0 8px 20px rgba(81,72,211,.22)}.mark img{display:block;width:40px;height:40px;object-fit:contain}
     nav{display:flex;gap:28px;color:var(--muted);font-size:13px;font-weight:650}
     nav a{transition:color .16s ease}
     nav a:hover{color:var(--accent)}
@@ -80,7 +82,7 @@
 </head>
 <body>
   <header class="wrap">
-    <a class="brand" href="./"><span class="mark">W</span><span>WinForge</span></a>
+    <a class="brand" href="./"><span class="mark"><img src="./assets/winforge-icon.svg" alt="" width="40" height="40"></span><span>WinForge</span></a>
     <nav><a href="#features">Возможности</a><a href="https://github.com/Darkness370-NaKa/WinForge">Исходный код</a><a href="https://github.com/Darkness370-NaKa/WinForge/releases">Релизы</a></nav>
     <div class="header-actions"><button class="theme-toggle" id="theme-toggle" type="button" aria-label="Переключить тему" title="Системная тема">◐</button><span class="top-tag">WINDOWS CUSTOMIZATION WORKSPACE</span></div>
   </header>

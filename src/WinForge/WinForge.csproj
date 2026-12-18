@@ -8,6 +8,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>WinForge</AssemblyName>
+    <ApplicationIcon>Assets\WinForge.ico</ApplicationIcon>
     <RootNamespace>WinForge</RootNamespace>
     <Version>0.9.0</Version>
     <Company>WinForge Project</Company>
@@ -19,5 +20,9 @@
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\WinForge.ico" />
+  </ItemGroup>
 
 </Project>
