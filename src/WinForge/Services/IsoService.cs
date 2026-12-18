@@ -65,7 +65,11 @@ public sealed class IsoService(CommandRunner runner)
             "В ISO не найден sources\\install.wim или sources\\install.esd. Образы с разделёнными install.swm пока не поддерживаются.");
     }
 
-    public static void CopyDirectoryContents(string sourceRoot, string destinationRoot, Action<string>? log = null)
+    public static async Task CopyDirectoryContentsAsync(
+        string sourceRoot,
+        string destinationRoot,
+        Action<string>? log = null,
+        CancellationToken cancellationToken = default)
     {
         Directory.CreateDirectory(destinationRoot);
         var source = Path.GetFullPath(sourceRoot);
@@ -73,6 +77,7 @@ public sealed class IsoService(CommandRunner runner)
 
         foreach (var directory in Directory.EnumerateDirectories(source, "*", SearchOption.AllDirectories))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var relative = Path.GetRelativePath(source, directory);
             Directory.CreateDirectory(Path.Combine(destination, relative));
         }
@@ -82,14 +87,23 @@ public sealed class IsoService(CommandRunner runner)
 
         foreach (var file in files)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var relative = Path.GetRelativePath(source, file);
             var target = Path.Combine(destination, relative);
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.Copy(file, target, overwrite: true);
+
+            await using (var input = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read,
+                             bufferSize: 1024 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan))
+            await using (var output = new FileStream(target, FileMode.Create, FileAccess.Write, FileShare.None,
+                             bufferSize: 1024 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan))
+            {
+                await input.CopyToAsync(output, 1024 * 1024, cancellationToken);
+            }
+
             File.SetAttributes(target, FileAttributes.Normal);
             copied++;
 
-            if (copied % 150 == 0)
+            if (copied % 75 == 0)
                 log?.Invoke($"Копирование файлов установочного ISO: {copied} из {files.Count}");
         }
 
