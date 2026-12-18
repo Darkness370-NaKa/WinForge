@@ -160,7 +160,7 @@ public sealed class ImageCustomizationService(DismService dismService, CommandRu
         finally
         {
             if (registryLoaded)
-                await TryUnloadHiveAsync(hiveName);
+                await TryUnloadHiveAsync(hiveName, log);
         }
     }
 
