@@ -1,0 +1,321 @@
+<Window x:Class="WinForge.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="WinForge"
+        Width="1280" Height="820"
+        MinWidth="1040" MinHeight="700"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource AppBackground}"
+        FontFamily="Segoe UI"
+        Foreground="{DynamicResource TextBrush}">
+    <Grid Margin="18">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="244"/>
+            <ColumnDefinition Width="18"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- Sidebar -->
+        <Border Grid.Column="0" Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1" CornerRadius="20" Padding="16">
+            <DockPanel LastChildFill="True">
+                <StackPanel DockPanel.Dock="Top">
+                    <StackPanel Orientation="Horizontal" Margin="4,5,0,28">
+                        <Border Width="38" Height="38" CornerRadius="12" Background="#4F46E5">
+                            <TextBlock Text="W" Foreground="White" FontSize="21" FontWeight="Bold"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <StackPanel Margin="11,1,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="WinForge" FontSize="19" FontWeight="Bold" Foreground="{DynamicResource TextBrush}"/>
+                            <TextBlock Text="WINDOWS WORKSPACE" FontSize="9" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource MutedBrush}" CharacterSpacing="90"/>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <TextBlock Text="РАБОЧЕЕ ПРОСТРАНСТВО" FontSize="9" FontWeight="Bold"
+                               Foreground="{DynamicResource MutedBrush}" Margin="7,0,0,9" CharacterSpacing="100"/>
+                    <Button x:Name="NavDashboard" Style="{StaticResource NavButton}" Background="{DynamicResource AccentSoftBrush}"
+                            Foreground="#4F46E5" Content="⌂    Обзор" Click="NavDashboard_Click"/>
+                    <Button x:Name="NavIso" Style="{StaticResource NavButton}" Content="▧    ISO и образы" Click="NavIso_Click"/>
+                    <Button x:Name="NavPersonalization" Style="{StaticResource NavButton}" Content="✧    Персонализация" Click="NavPersonalization_Click"/>
+                    <Button x:Name="NavTweaks" Style="{StaticResource NavButton}" Content="⚙    Системные настройки" Click="NavTweaks_Click"/>
+                    <Button x:Name="NavApps" Style="{StaticResource NavButton}" Content="▦    Программы и драйверы" Click="NavApps_Click"/>
+                    <Button x:Name="NavBuild" Style="{StaticResource NavButton}" Content="↗    Сборка ISO" Click="NavBuild_Click"/>
+                </StackPanel>
+
+                <StackPanel DockPanel.Dock="Bottom">
+                    <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="13" Padding="13" Margin="0,12,0,12">
+                        <StackPanel>
+                            <TextBlock Text="ПЕРВАЯ ВЕРСИЯ" FontSize="9" FontWeight="Bold" Foreground="#4F46E5" CharacterSpacing="90"/>
+                            <TextBlock Text="Рабочее пространство проекта готово к наполнению." TextWrapping="Wrap"
+                                       FontSize="11" Foreground="{DynamicResource TextBrush}" Margin="0,7,0,0" LineHeight="17"/>
+                        </StackPanel>
+                    </Border>
+                    <Button Style="{StaticResource NavButton}" Content="ⓘ    О проекте" Click="About_Click"/>
+                    <TextBlock Text="WinForge 0.1.0 • Windows x64" FontSize="10"
+                               Foreground="{DynamicResource MutedBrush}" Margin="7,8,0,2"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Main area -->
+        <Grid Grid.Column="2">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="64"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <Grid Grid.Row="0" Margin="4,0,4,12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="HeaderTitle" Text="Обзор" FontSize="23" FontWeight="Bold"/>
+                    <TextBlock x:Name="HeaderSubtitle" Text="Подготовим основу вашей Windows-сборки" FontSize="11"
+                               Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0"/>
+                </StackPanel>
+                <Button Grid.Column="1" Style="{StaticResource SecondaryButton}" Content="Открыть проект" Click="OpenProject_Click" Margin="0,0,8,0"/>
+                <Button Grid.Column="2" Style="{StaticResource SecondaryButton}" Content="Сохранить проект" Click="SaveProject_Click"/>
+            </Grid>
+
+            <Grid x:Name="PageHost" Grid.Row="1">
+                <!-- Dashboard -->
+                <ScrollViewer x:Name="DashboardPage" VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <Border CornerRadius="20" Padding="28" Margin="0,0,0,16">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                    <GradientStop Color="#252B52" Offset="0"/>
+                                    <GradientStop Color="#4F46E5" Offset="1"/>
+                                </LinearGradientBrush>
+                            </Border.Background>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="190"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="ВАША СБОРКА. ВАШИ ПРАВИЛА." Foreground="#C9CCFF" FontSize="10"
+                                               FontWeight="Bold" CharacterSpacing="110"/>
+                                    <TextBlock Text="Создайте свою&#10;версию Windows." Foreground="White" FontSize="31"
+                                               FontWeight="Bold" LineHeight="37" Margin="0,12,0,9"/>
+                                    <TextBlock Text="Начните с оригинального ISO, добавьте оформление и подготовьте профиль будущей сборки."
+                                               Foreground="#E1E3FF" FontSize="12" TextWrapping="Wrap" MaxWidth="520" LineHeight="19"/>
+                                    <StackPanel Orientation="Horizontal" Margin="0,20,0,0">
+                                        <Button Style="{StaticResource PrimaryButton}" Background="White" Foreground="#343B78"
+                                                Content="Выбрать ISO" Click="OpenIso_Click"/>
+                                        <Button Style="{StaticResource SecondaryButton}" Background="#353B71" BorderBrush="#6067A4"
+                                                Foreground="White" Content="Настроить оформление" Margin="9,0,0,0"
+                                                Click="NavPersonalization_Click"/>
+                                    </StackPanel>
+                                </StackPanel>
+                                <Border Grid.Column="1" Width="150" Height="150" CornerRadius="30" Background="#343B71"
+                                        BorderBrush="#6269A8" BorderThickness="1" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <Grid>
+                                        <TextBlock Text="W" FontSize="96" FontWeight="Bold" Foreground="#FFFFFF"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-10,0,0"/>
+                                        <Border Width="18" Height="18" CornerRadius="9" Background="#8BE0BB"
+                                                HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,21,21"/>
+                                    </Grid>
+                                </Border>
+                            </Grid>
+                        </Border>
+
+                        <Grid Margin="0,0,0,16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="12"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="12"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource CardStyle}">
+                                <StackPanel>
+                                    <TextBlock Text="ИСХОДНЫЙ ОБРАЗ" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource MutedBrush}" CharacterSpacing="75"/>
+                                    <TextBlock x:Name="DashboardIsoStatus" Text="Не выбран" FontSize="19" FontWeight="Bold" Margin="0,12,0,5"/>
+                                    <TextBlock Text="ISO Windows" FontSize="11" Foreground="{DynamicResource MutedBrush}"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Grid.Column="2" Style="{StaticResource CardStyle}">
+                                <StackPanel>
+                                    <TextBlock Text="ОФОРМЛЕНИЕ" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource MutedBrush}" CharacterSpacing="75"/>
+                                    <TextBlock x:Name="DashboardAssetsCount" Text="0 файлов" FontSize="19" FontWeight="Bold" Margin="0,12,0,5"/>
+                                    <TextBlock Text="Обои и шрифты" FontSize="11" Foreground="{DynamicResource MutedBrush}"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Grid.Column="4" Style="{StaticResource CardStyle}">
+                                <StackPanel>
+                                    <TextBlock Text="ПАРАМЕТРЫ" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource MutedBrush}" CharacterSpacing="75"/>
+                                    <TextBlock x:Name="DashboardTweaksCount" Text="0 включено" FontSize="19" FontWeight="Bold" Margin="0,12,0,5"/>
+                                    <TextBlock Text="Настройки профиля" FontSize="11" Foreground="{DynamicResource MutedBrush}"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <Border Style="{StaticResource CardStyle}">
+                            <StackPanel>
+                                <TextBlock Text="Быстрый старт" FontSize="17" FontWeight="Bold"/>
+                                <TextBlock Text="Собирайте проект последовательно — прогресс и выбранные файлы сохраняются в профиле."
+                                           FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,5,0,15"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Button Style="{StaticResource SecondaryButton}" Content="01  •  Выбрать образ" Click="NavIso_Click" Margin="0,0,8,0"/>
+                                    <Button Grid.Column="1" Style="{StaticResource SecondaryButton}" Content="02  •  Добавить обои" Click="NavPersonalization_Click" Margin="4,0"/>
+                                    <Button Grid.Column="2" Style="{StaticResource SecondaryButton}" Content="03  •  Твики" Click="NavTweaks_Click" Margin="8,0,0,0"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- ISO page -->
+                <ScrollViewer x:Name="IsoPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <Border Style="{StaticResource CardStyle}" Margin="0,0,0,16">
+                            <StackPanel>
+                                <TextBlock Text="Исходный образ Windows" FontSize="19" FontWeight="Bold"/>
+                                <TextBlock Text="Выберите оригинальный ISO-файл. WinForge сохранит путь в профиле проекта."
+                                           Foreground="{DynamicResource MutedBrush}" FontSize="12" Margin="0,6,0,18"/>
+                                <Border Background="{DynamicResource AppBackground}" BorderBrush="{DynamicResource BorderBrush}"
+                                        BorderThickness="1" CornerRadius="12" Padding="16">
+                                    <StackPanel>
+                                        <TextBlock Text="ТЕКУЩИЙ ISO" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource MutedBrush}" CharacterSpacing="90"/>
+                                        <TextBlock x:Name="IsoPathText" Text="Файл ещё не выбран" FontSize="13" TextWrapping="Wrap"
+                                                   Margin="0,8,0,4" FontWeight="SemiBold"/>
+                                        <TextBlock x:Name="IsoInfoText" Text="Поддерживается выбор ISO-файлов Windows."
+                                                   FontSize="11" Foreground="{DynamicResource MutedBrush}"/>
+                                    </StackPanel>
+                                </Border>
+                                <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                                    <Button Style="{StaticResource PrimaryButton}" Content="Выбрать ISO" Click="OpenIso_Click"/>
+                                    <Button Style="{StaticResource SecondaryButton}" Content="Очистить выбор" Click="ClearIso_Click" Margin="9,0,0,0"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource CardStyle}">
+                            <StackPanel>
+                                <TextBlock Text="Следующий этап" FontSize="16" FontWeight="Bold"/>
+                                <TextBlock Text="В следующем обновлении здесь появятся сведения о редакциях Windows внутри install.wim / install.esd, индексах образов и рабочем каталоге DISM."
+                                           FontSize="12" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" LineHeight="19" Margin="0,8,0,0"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- Personalization page -->
+                <ScrollViewer x:Name="PersonalizationPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <Border Style="{StaticResource CardStyle}" Margin="0,0,0,16">
+                            <StackPanel>
+                                <TextBlock Text="Обои рабочего стола" FontSize="18" FontWeight="Bold"/>
+                                <TextBlock Text="Добавьте изображение в профиль будущей сборки."
+                                           FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,5,0,14"/>
+                                <Border Background="{DynamicResource AppBackground}" CornerRadius="12" Padding="14">
+                                    <StackPanel>
+                                        <TextBlock x:Name="WallpaperPathText" Text="Обои не выбраны" TextWrapping="Wrap" FontSize="12"/>
+                                        <Button Style="{StaticResource SecondaryButton}" Content="Выбрать изображение" Click="ChooseWallpaper_Click"
+                                                HorizontalAlignment="Left" Margin="0,12,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource CardStyle}">
+                            <StackPanel>
+                                <TextBlock Text="Пользовательские шрифты" FontSize="18" FontWeight="Bold"/>
+                                <TextBlock Text="Добавьте файлы TTF или OTF, которые планируется интегрировать в образ."
+                                           FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,5,0,14"/>
+                                <Button Style="{StaticResource SecondaryButton}" Content="Добавить шрифты" Click="AddFonts_Click" HorizontalAlignment="Left"/>
+                                <TextBlock x:Name="FontsListText" Text="Пока нет добавленных шрифтов" FontSize="11"
+                                           Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,14,0,0"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- Tweaks page -->
+                <ScrollViewer x:Name="TweaksPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <Border Style="{StaticResource CardStyle}" Margin="0,0,0,16">
+                            <StackPanel>
+                                <TextBlock Text="Параметры будущего образа" FontSize="19" FontWeight="Bold"/>
+                                <TextBlock Text="Отметьте настройки, которые хотите применить к офлайн-образу на следующих этапах разработки."
+                                           FontSize="11" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,5,0,14"/>
+                                <Border Background="#FFF7E8" CornerRadius="10" Padding="12" Margin="0,0,0,12">
+                                    <TextBlock Text="Важно: сейчас эти переключатели только сохраняются в проекте. Они не отключают защиту текущего компьютера и пока не изменяют ISO."
+                                               Foreground="#805A16" FontSize="11" TextWrapping="Wrap" LineHeight="17"/>
+                                </Border>
+                                <CheckBox Content="Отключить брандмауэр Windows в целевом образе" Tag="DisableFirewall" Checked="Setting_Changed" Unchecked="Setting_Changed"/>
+                                <CheckBox Content="Отключить Microsoft Defender в целевом образе" Tag="DisableDefender" Checked="Setting_Changed" Unchecked="Setting_Changed"/>
+                                <CheckBox Content="Ограничить диагностические данные" Tag="LimitDiagnostics" Checked="Setting_Changed" Unchecked="Setting_Changed"/>
+                                <CheckBox Content="Удалить OneDrive из целевого образа" Tag="RemoveOneDrive" Checked="Setting_Changed" Unchecked="Setting_Changed"/>
+                                <CheckBox Content="Отключить потребительские рекомендации" Tag="DisableConsumerFeatures" Checked="Setting_Changed" Unchecked="Setting_Changed"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource CardStyle}">
+                            <StackPanel>
+                                <TextBlock Text="Подход WinForge" FontSize="16" FontWeight="Bold"/>
+                                <TextBlock Text="Каждый системный твик будет иметь описание, ожидаемый эффект и предупреждение о возможных последствиях. Изменения будут применяться только к выбранной копии образа."
+                                           FontSize="12" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" LineHeight="19" Margin="0,7,0,0"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- Apps page -->
+                <ScrollViewer x:Name="AppsPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <Border Style="{StaticResource CardStyle}" Margin="0,0,0,16">
+                            <StackPanel>
+                                <TextBlock Text="Установщики программ" FontSize="18" FontWeight="Bold"/>
+                                <TextBlock Text="Соберите список приложений для автоматической установки после установки Windows."
+                                           FontSize="11" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,5,0,14"/>
+                                <Button Style="{StaticResource SecondaryButton}" Content="Добавить EXE / MSI" Click="AddInstallers_Click" HorizontalAlignment="Left"/>
+                                <TextBlock x:Name="InstallersListText" Text="Установщики ещё не добавлены" FontSize="11"
+                                           Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,14,0,0"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource CardStyle}">
+                            <StackPanel>
+                                <TextBlock Text="Драйверы" FontSize="18" FontWeight="Bold"/>
+                                <TextBlock Text="Добавьте INF-файлы драйверов для последующей интеграции в образ."
+                                           FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,5,0,14"/>
+                                <Button Style="{StaticResource SecondaryButton}" Content="Добавить INF-драйверы" Click="AddDrivers_Click" HorizontalAlignment="Left"/>
+                                <TextBlock x:Name="DriversListText" Text="Драйверы ещё не добавлены" FontSize="11"
+                                           Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,14,0,0"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- Build page -->
+                <ScrollViewer x:Name="BuildPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <Border Style="{StaticResource CardStyle}" Margin="0,0,0,16">
+                            <StackPanel>
+                                <TextBlock Text="Сборка ISO" FontSize="20" FontWeight="Bold"/>
+                                <TextBlock Text="Здесь будет мастер проверки проекта и создания загрузочного ISO."
+                                           FontSize="12" Foreground="{DynamicResource MutedBrush}" Margin="0,6,0,18"/>
+                                <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="12" Padding="17">
+                                    <StackPanel>
+                                        <TextBlock Text="ДВИЖОК СБОРКИ — СЛЕДУЮЩИЙ ЭТАП" FontSize="10" FontWeight="Bold"
+                                                   Foreground="#4F46E5" CharacterSpacing="80"/>
+                                        <TextBlock Text="Профиль проекта уже можно сохранять. Интеграция DISM, применение параметров к копии образа и создание ISO будут добавлены после проверки основы приложения."
+                                                   FontSize="12" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap" LineHeight="19" Margin="0,9,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                                <TextBlock Text="До запуска сборки программа должна проверять свободное место, доступность DISM, целостность исходного ISO и резервную копию рабочего каталога."
+                                           FontSize="11" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" LineHeight="18" Margin="0,16,0,0"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+        </Grid>
+    </Grid>
+</Window>
