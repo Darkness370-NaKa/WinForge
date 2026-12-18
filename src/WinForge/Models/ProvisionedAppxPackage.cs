@@ -29,7 +29,7 @@ public sealed class ProvisionedAppxPackage
 
     public bool IsProtected => IsSystemPackage || IsFramework || IsResourcePackage;
 
-    public bool CanRemoveProvisioning => !IsProtected && RequiredBy.Count == 0;
+    public bool CanRemoveProvisioning => !IsProtected;
 
     public string RemovalAssessment
     {
@@ -38,7 +38,7 @@ public sealed class ProvisionedAppxPackage
             if (IsSystemPackage) return "Системный пакет — удаление заблокировано";
             if (IsFramework) return "Framework — удаление заблокировано";
             if (IsResourcePackage) return "Resource package — удаление заблокировано";
-            if (RequiredBy.Count > 0) return $"Нужен другим пакетам: {RequiredBy.Count}";
+            if (RequiredBy.Count > 0) return $"Используется пакетами: {RequiredBy.Count}";
             if (!ManifestFound) return "Manifest не найден — проверьте вручную";
             return "Зависимые пакеты не обнаружены";
         }
