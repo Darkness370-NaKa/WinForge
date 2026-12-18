@@ -21,6 +21,17 @@ public sealed class ImageWorkspaceService(IsoService isoService, DismService dis
             "WinForge", "Workspaces",
             $"{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}");
 
+        var volumeRoot = Path.GetPathRoot(root)
+            ?? throw new InvalidOperationException("Не удалось определить диск для рабочей папки WinForge.");
+        var drive = new DriveInfo(volumeRoot);
+        var isoBytes = new FileInfo(sourceIso).Length;
+        var estimatedRequiredBytes = checked(isoBytes * 2 + 10L * 1024 * 1024 * 1024);
+        if (drive.AvailableFreeSpace < estimatedRequiredBytes)
+        {
+            throw new IOException(
+                $"Недостаточно свободного места на диске {volumeRoot}. Доступно: {drive.AvailableFreeSpace / (1024d * 1024 * 1024):0.0} ГБ; рекомендуемый запас: {estimatedRequiredBytes / (1024d * 1024 * 1024):0.0} ГБ.");
+        }
+
         var isoRoot = Path.Combine(root, "ISO");
         var mountPath = Path.Combine(root, "Mount");
         Directory.CreateDirectory(root);
