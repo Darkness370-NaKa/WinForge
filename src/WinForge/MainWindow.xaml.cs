@@ -19,7 +19,10 @@ public partial class MainWindow : Window
     private readonly IsoBuilderService _isoBuilderService;
     private readonly OfflineRegistryService _offlineRegistryService;
     private readonly PostInstallService _postInstallService = new();
+    private readonly BuildPreflightService _buildPreflightService = new();
     private readonly JsonSerializerOptions _jsonOptions = new() { WriteIndented = true };
+
+    private List<ProvisionedAppxPackage> _provisionedAppxPackages = [];
 
     private string? _projectFilePath;
     private string? _sourceInstallImagePath;
@@ -222,7 +225,7 @@ public partial class MainWindow : Window
         }
 
         var answer = MessageBox.Show(this,
-            $"Интегрировать в выбранный образ {_profile.Drivers.Count} INF-драйвер(ов)?\n\nИзменения попадут в рабочий WIM и сохранятся только после нажатия «Сохранить WIM».",
+            $"Интегрировать в выбранный образ {_profile.Drivers.Count} источников драйверов (INF-файлы и/или папки)?\n\nДля папок DISM выполнит рекурсивный поиск INF. Изменения попадут в рабочий WIM и сохранятся только после нажатия «Сохранить WIM».",
             "Подтвердите интеграцию драйверов", MessageBoxButton.YesNo, MessageBoxImage.Question);
         if (answer != MessageBoxResult.Yes) return;
 
@@ -347,6 +350,28 @@ public partial class MainWindow : Window
             includeInstallers = answer == MessageBoxResult.Yes;
         }
 
+        var preflight = _buildPreflightService.Validate(
+            _workspace, dialog.FileName, includeInstallers ? enabledInstallers : []);
+        DisplayBuildValidation(preflight);
+        var blockingIssues = preflight.Where(x => x.IsBlocking).ToList();
+        if (blockingIssues.Count > 0)
+        {
+            MessageBox.Show(this,
+                string.Join(Environment.NewLine, blockingIssues.Select(x => "• " + x.Message)),
+                "Проверка сборки не пройдена", MessageBoxButton.OK, MessageBoxImage.Error);
+            return;
+        }
+
+        var warnings = preflight.Where(x => !x.IsBlocking).ToList();
+        if (warnings.Count > 0)
+        {
+            var warningText = string.Join(Environment.NewLine, warnings.Select(x => "• " + x.Message));
+            if (MessageBox.Show(this,
+                $"Проверка завершена с замечаниями:\n\n{warningText}\n\nПродолжить сборку?",
+                "Предсборочная проверка", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+                return;
+        }
+
         await RunBusyAsync(async () =>
         {
             if (includeInstallers)
@@ -359,6 +384,46 @@ public partial class MainWindow : Window
             MessageBox.Show(this, $"Загрузочный ISO создан:\n{dialog.FileName}",
                 "Сборка завершена", MessageBoxButton.OK, MessageBoxImage.Information);
         });
+    }
+
+    private void ValidateBuild_Click(object sender, RoutedEventArgs e)
+    {
+        if (_workspace is null)
+        {
+            MessageBox.Show(this, "Сначала подготовьте рабочую копию установочного ISO.",
+                "Нет рабочего проекта", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var issues = _buildPreflightService.Validate(
+            _workspace,
+            outputIso: null,
+            installers: _profile.InstallerPackages.Where(x => x.IsEnabled));
+        DisplayBuildValidation(issues);
+
+        var blocking = issues.Where(x => x.IsBlocking).ToList();
+        var details = issues.Count == 0
+            ? "Проверки завершились без замечаний."
+            : string.Join(Environment.NewLine, issues.Select(x => (x.IsBlocking ? "ОШИБКА: " : "ИНФО: ") + x.Message));
+
+        MessageBox.Show(this, details,
+            blocking.Count == 0 ? "Проверка завершена" : "Найдены проблемы",
+            MessageBoxButton.OK,
+            blocking.Count == 0 ? MessageBoxImage.Information : MessageBoxImage.Warning);
+    }
+
+    private void DisplayBuildValidation(IReadOnlyList<BuildValidationIssue> issues)
+    {
+        if (issues.Count == 0)
+        {
+            BuildValidationText.Text = "Проверка пройдена. Замечаний нет.";
+            return;
+        }
+
+        var errors = issues.Count(x => x.IsBlocking);
+        var lines = issues.Select(x => (x.IsBlocking ? "✖ " : "• ") + x.Message);
+        BuildValidationText.Text = $"Ошибок: {errors}; замечаний/информации: {issues.Count - errors}.{Environment.NewLine}"
+            + string.Join(Environment.NewLine, lines);
     }
 
     private async Task RunBusyAsync(Func<Task> operation)
@@ -393,7 +458,8 @@ public partial class MainWindow : Window
         var controls = new Button[]
         {
             ScanIsoButton, PrepareWorkspaceButton, ApplyDriversButton,
-            ApplyPersonalizationButton, ApplyTweaksButton, CommitImageButton, DiscardImageButton, BuildIsoButton
+            ApplyPersonalizationButton, ApplyTweaksButton, CommitImageButton, DiscardImageButton,
+            RefreshAppxPackagesButton, RemoveAppxPackagesButton, ValidateBuildButton, BuildIsoButton
         };
 
         foreach (var control in controls)
@@ -424,6 +490,9 @@ public partial class MainWindow : Window
             ApplyDriversButton.IsEnabled = false;
             ApplyPersonalizationButton.IsEnabled = false;
             ApplyTweaksButton.IsEnabled = false;
+            RefreshAppxPackagesButton.IsEnabled = false;
+            RemoveAppxPackagesButton.IsEnabled = false;
+            ValidateBuildButton.IsEnabled = false;
             CommitImageButton.IsEnabled = false;
             DiscardImageButton.IsEnabled = false;
             BuildIsoButton.IsEnabled = false;
@@ -438,6 +507,9 @@ public partial class MainWindow : Window
             ApplyDriversButton.IsEnabled = !_busy;
             ApplyPersonalizationButton.IsEnabled = !_busy;
             ApplyTweaksButton.IsEnabled = !_busy;
+            RefreshAppxPackagesButton.IsEnabled = !_busy;
+            RemoveAppxPackagesButton.IsEnabled = !_busy && _provisionedAppxPackages.Count > 0;
+            ValidateBuildButton.IsEnabled = false;
             CommitImageButton.IsEnabled = !_busy;
             DiscardImageButton.IsEnabled = !_busy;
             BuildIsoButton.IsEnabled = false;
@@ -449,6 +521,9 @@ public partial class MainWindow : Window
             ApplyDriversButton.IsEnabled = false;
             ApplyPersonalizationButton.IsEnabled = false;
             ApplyTweaksButton.IsEnabled = false;
+            RefreshAppxPackagesButton.IsEnabled = false;
+            RemoveAppxPackagesButton.IsEnabled = false;
+            ValidateBuildButton.IsEnabled = !_busy;
             CommitImageButton.IsEnabled = false;
             DiscardImageButton.IsEnabled = false;
             BuildIsoButton.IsEnabled = !_busy;
@@ -560,6 +635,19 @@ public partial class MainWindow : Window
         SaveIfProjectHasPath();
     }
 
+    private void AddDriverFolder_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFolderDialog
+        {
+            Title = "Выберите папку с INF-драйверами"
+        };
+
+        if (dialog.ShowDialog(this) != true) return;
+        AddUnique(_profile.Drivers, [dialog.FolderName]);
+        RefreshUi();
+        SaveIfProjectHasPath();
+    }
+
     private static void AddUnique(List<string> target, IEnumerable<string> values)
     {
         foreach (var value in values)
@@ -586,6 +674,90 @@ public partial class MainWindow : Window
 
         RefreshUi();
         SaveIfProjectHasPath();
+    }
+
+    private async void RefreshAppxPackages_Click(object sender, RoutedEventArgs e)
+    {
+        if (_workspace?.IsMounted != true)
+        {
+            MessageBox.Show(this, "Для чтения списка Appx сначала смонтируйте WIM.",
+                "Нет смонтированного образа", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        await RunBusyAsync(async () =>
+        {
+            var packages = await _dismService.GetProvisionedAppxPackagesAsync(_workspace.MountPath);
+            _provisionedAppxPackages = packages.ToList();
+            ProvisionedAppxGrid.ItemsSource = null;
+            ProvisionedAppxGrid.ItemsSource = _provisionedAppxPackages;
+            AppxPackagesSummary.Text = _provisionedAppxPackages.Count == 0
+                ? "DISM не обнаружил provisioned Appx-пакеты в этом образе."
+                : $"Найдено пакетов: {_provisionedAppxPackages.Count}. Ни один не отмечен автоматически.";
+            RemoveAppxPackagesButton.IsEnabled = _provisionedAppxPackages.Count > 0;
+            Log($"Сканирование Appx завершено. Найдено пакетов: {_provisionedAppxPackages.Count}.");
+        });
+    }
+
+    private async void RemoveSelectedAppxPackages_Click(object sender, RoutedEventArgs e)
+    {
+        if (_workspace?.IsMounted != true)
+        {
+            MessageBox.Show(this, "Сначала смонтируйте WIM.", "Нет смонтированного образа",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var selected = _provisionedAppxPackages.Where(x => x.IsSelected).ToList();
+        if (selected.Count == 0)
+        {
+            MessageBox.Show(this, "Отметьте пакеты, которые хотите удалить из офлайн-образа.",
+                "Нет выбранных пакетов", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var names = string.Join(Environment.NewLine, selected.Take(12).Select(x => x.FriendlyName));
+        if (selected.Count > 12)
+            names += $"{Environment.NewLine}… и ещё {selected.Count - 12}";
+
+        var answer = MessageBox.Show(this,
+            $"Удалить из смонтированного WIM {selected.Count} отмеченных provisioned Appx-пакетов?\n\n{names}\n\nЭто не удаляет приложения из текущей Windows, но может повлиять на Store, зависимости UWP и функции образа. Framework/resource-пакеты удаляйте только при полном понимании последствий.",
+            "Подтвердите удаление Appx", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+        if (answer != MessageBoxResult.Yes) return;
+
+        await RunBusyAsync(async () =>
+        {
+            var succeeded = 0;
+            var failed = new List<string>();
+            foreach (var package in selected)
+            {
+                try
+                {
+                    await _dismService.RemoveProvisionedAppxPackageAsync(
+                        _workspace.MountPath, package.PackageName, Log);
+                    if (!_profile.RemovedAppxPackages.Contains(package.PackageName, StringComparer.OrdinalIgnoreCase))
+                        _profile.RemovedAppxPackages.Add(package.PackageName);
+                    _provisionedAppxPackages.Remove(package);
+                    succeeded++;
+                }
+                catch (Exception ex)
+                {
+                    failed.Add($"{package.FriendlyName}: {ex.Message}");
+                    Log($"Не удалось удалить {package.PackageName}: {ex.Message}");
+                }
+            }
+
+            ProvisionedAppxGrid.ItemsSource = null;
+            ProvisionedAppxGrid.ItemsSource = _provisionedAppxPackages;
+            AppxPackagesSummary.Text = $"Удалено: {succeeded}; ошибок: {failed.Count}. Сохраните WIM, чтобы зафиксировать изменения.";
+            RemoveAppxPackagesButton.IsEnabled = _provisionedAppxPackages.Count > 0;
+            SaveIfProjectHasPath();
+            Log($"Операция Appx завершена. Удалено: {succeeded}; ошибок: {failed.Count}.");
+
+            if (failed.Count > 0)
+                MessageBox.Show(this, string.Join(Environment.NewLine, failed.Take(8)),
+                    $"Ошибки удаления ({failed.Count})", MessageBoxButton.OK, MessageBoxImage.Warning);
+        });
     }
 
     private async void ApplyTweaks_Click(object sender, RoutedEventArgs e)
@@ -621,6 +793,92 @@ public partial class MainWindow : Window
             await _offlineRegistryService.ApplyAsync(_workspace, selectedTweaks, Log);
             Log("Системные настройки сохранены в смонтированном образе. Нажмите «Сохранить WIM», чтобы зафиксировать изменения.");
         });
+    }
+
+    private void CompareProfiles_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Выберите два профиля WinForge для сравнения",
+            Filter = "Проект WinForge (*.wfp.json)|*.wfp.json|Файлы JSON (*.json)|*.json",
+            Multiselect = true
+        };
+
+        if (dialog.ShowDialog(this) != true) return;
+        if (dialog.FileNames.Length != 2)
+        {
+            MessageBox.Show(this, "Для сравнения выберите ровно два файла профиля.",
+                "Нужно два профиля", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        try
+        {
+            var left = JsonSerializer.Deserialize<ProjectProfile>(File.ReadAllText(dialog.FileNames[0]))
+                ?? throw new InvalidDataException("Первый профиль пуст или повреждён.");
+            var right = JsonSerializer.Deserialize<ProjectProfile>(File.ReadAllText(dialog.FileNames[1]))
+                ?? throw new InvalidDataException("Второй профиль пуст или повреждён.");
+
+            static string PathLabel(string? path) =>
+                string.IsNullOrWhiteSpace(path) ? "—" : Path.GetFileName(path);
+
+            static string FileList(IEnumerable<string>? paths) =>
+                string.Join(", ", (paths ?? []).Where(x => !string.IsNullOrWhiteSpace(x))
+                    .Select(Path.GetFileName).OrderBy(x => x, StringComparer.OrdinalIgnoreCase));
+
+            static string DriverList(ProjectProfile profile) =>
+                string.Join(", ", (profile.Drivers ?? []).Select(path =>
+                    Directory.Exists(path) ? $"{Path.GetFileName(path)} (папка)" : Path.GetFileName(path))
+                    .OrderBy(x => x, StringComparer.OrdinalIgnoreCase));
+
+            static string InstallerList(ProjectProfile profile)
+            {
+                var packages = profile.InstallerPackages ?? [];
+                if (packages.Count == 0)
+                    return FileList(profile.Installers);
+
+                return string.Join(", ", packages.Select(x =>
+                    $"{Path.GetFileName(x.FilePath)} [{(x.IsEnabled ? "вкл" : "выкл")}] {x.Arguments}".Trim())
+                    .OrderBy(x => x, StringComparer.OrdinalIgnoreCase));
+            }
+
+            static string TweakList(ProjectProfile profile)
+            {
+                var enabled = new List<string>();
+                if (profile.ShowFileExtensions) enabled.Add("Расширения файлов");
+                if (profile.ShowHiddenFiles) enabled.Add("Скрытые файлы");
+                if (profile.DarkMode) enabled.Add("Тёмный режим");
+                if (profile.LimitDiagnostics) enabled.Add("Минимальная диагностика");
+                if (profile.DisableConsumerFeatures) enabled.Add("Потребительские рекомендации отключены");
+                return enabled.Count == 0 ? "Нет" : string.Join(", ", enabled);
+            }
+
+            var differences = new List<string>();
+            void Compare(string label, string a, string b)
+            {
+                if (!string.Equals(a, b, StringComparison.OrdinalIgnoreCase))
+                    differences.Add($"{label}\n  {Path.GetFileName(dialog.FileNames[0])}: {a}\n  {Path.GetFileName(dialog.FileNames[1])}: {b}");
+            }
+
+            Compare("Исходный ISO", PathLabel(left.SourceIso), PathLabel(right.SourceIso));
+            Compare("Обои", PathLabel(left.Wallpaper), PathLabel(right.Wallpaper));
+            Compare("Шрифты", FileList(left.Fonts), FileList(right.Fonts));
+            Compare("Драйверы", DriverList(left), DriverList(right));
+            Compare("Установщики", InstallerList(left), InstallerList(right));
+            Compare("Удалённые Appx", FileList(left.RemovedAppxPackages), FileList(right.RemovedAppxPackages));
+            Compare("Системные настройки", TweakList(left), TweakList(right));
+
+            var report = differences.Count == 0
+                ? "Профили совпадают по сравниваемым параметрам."
+                : $"Найдено отличий: {differences.Count}\n\n" + string.Join("\n\n", differences);
+            MessageBox.Show(this, report, "Сравнение профилей WinForge",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, $"Не удалось сравнить профили:\n{ex.Message}",
+                "Ошибка сравнения", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
     }
 
     private void SaveProject_Click(object sender, RoutedEventArgs e)
@@ -753,6 +1011,7 @@ public partial class MainWindow : Window
                 .ToList();
         }
         _profile.Drivers = source.Drivers ?? [];
+        _profile.RemovedAppxPackages = source.RemovedAppxPackages ?? [];
         _profile.DisableFirewall = source.DisableFirewall;
         _profile.DisableDefender = source.DisableDefender;
         _profile.ShowFileExtensions = source.ShowFileExtensions;
@@ -790,7 +1049,8 @@ public partial class MainWindow : Window
 
             DriversListText.Text = _profile.Drivers.Count == 0
                 ? "Драйверы ещё не добавлены"
-                : string.Join(Environment.NewLine, _profile.Drivers.Select(Path.GetFileName));
+                : string.Join(Environment.NewLine, _profile.Drivers.Select(path =>
+                    Directory.Exists(path) ? $"{Path.GetFileName(path)} (папка)" : Path.GetFileName(path)));
 
             DashboardAssetsCount.Text = $"{_profile.Fonts.Count + (_profile.Wallpaper is null ? 0 : 1)} файлов";
             DashboardTweaksCount.Text = $"{CountEnabledTweaks()} включено";
@@ -828,7 +1088,7 @@ public partial class MainWindow : Window
     private void About_Click(object sender, RoutedEventArgs e)
     {
         MessageBox.Show(this,
-            "WinForge 0.3.0\n\nИнструмент для подготовки собственных образов Windows.\n\nПоддерживаются обслуживание WIM/ESD, INF-драйверы, обои, шрифты, офлайн-настройки реестра, автоматическая установка EXE/MSI через $OEM$ SetupComplete и создание загрузочного ISO при наличии Windows ADK.",
+            "WinForge 0.4.0\n\nИнструмент для подготовки собственных образов Windows.\n\nПоддерживаются WIM/ESD, рекурсивная интеграция INF-драйверов, управление provisioned Appx в офлайн-образе, обои, шрифты, офлайн-настройки реестра, автоматическая установка EXE/MSI через $OEM$, сравнение профилей и предсборочная проверка загрузочного ISO.",
             "О WinForge", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
@@ -854,6 +1114,7 @@ public sealed class ProjectProfile
     public List<string> Installers { get; set; } = [];
     public List<InstallerPackage> InstallerPackages { get; set; } = [];
     public List<string> Drivers { get; set; } = [];
+    public List<string> RemovedAppxPackages { get; set; } = [];
     public string? WorkspacePath { get; set; }
     public string? WorkspaceImageName { get; set; }
     public int? WorkspaceImageIndex { get; set; }
