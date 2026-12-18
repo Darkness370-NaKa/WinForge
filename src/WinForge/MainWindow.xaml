@@ -53,7 +53,7 @@
                         </StackPanel>
                     </Border>
                     <Button Style="{StaticResource NavButton}" Content="ⓘ    О проекте" Click="About_Click"/>
-                    <TextBlock Text="WinForge 0.4.0 • Windows x64" FontSize="10"
+                    <TextBlock Text="WinForge 0.5.0 • Windows x64" FontSize="10"
                                Foreground="{DynamicResource MutedBrush}" Margin="7,8,0,2"/>
                 </StackPanel>
             </DockPanel>
