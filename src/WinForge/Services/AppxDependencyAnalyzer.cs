@@ -53,18 +53,25 @@ public sealed class AppxDependencyAnalyzer
             var identityName = GetIdentityName(package.PackageName);
             if (byIdentity.TryGetValue(identityName, out var candidates))
             {
-                var manifest = candidates
-                    .OrderByDescending(x => MatchesVersion(package.Version, x.Version))
-                    .ThenByDescending(x => x.IsSystemPackage)
-                    .First();
+                // Never attach metadata from a different installed version of the same identity.
+                var manifest = candidates.FirstOrDefault(x => MatchesVersion(package.Version, x.Version));
+                if (manifest is null && candidates.Count == 1 && string.IsNullOrWhiteSpace(package.Version))
+                    manifest = candidates[0];
 
-                package.ManifestFound = true;
-                package.ManifestPath = manifest.ManifestPath;
-                package.IsSystemPackage = manifest.IsSystemPackage;
-                package.IsFramework = manifest.IsFramework;
-                package.IsResourcePackage |= manifest.IsResourcePackage;
-                foreach (var dependency in manifest.Dependencies)
-                    AddUnique(package.Dependencies, dependency);
+                if (manifest is not null)
+                {
+                    package.ManifestFound = true;
+                    package.ManifestPath = manifest.ManifestPath;
+                    package.IsSystemPackage = manifest.IsSystemPackage;
+                    package.IsFramework = manifest.IsFramework;
+                    package.IsResourcePackage |= manifest.IsResourcePackage;
+                    foreach (var dependency in manifest.Dependencies)
+                        AddUnique(package.Dependencies, dependency);
+                }
+                else
+                {
+                    log?.Invoke($"Для {package.PackageName} не найден manifest с совпадающей версией. Зависимости не будут угаданы.");
+                }
             }
 
             if (CriticalSystemPackageNames.Any(name =>

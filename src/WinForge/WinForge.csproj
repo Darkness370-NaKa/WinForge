@@ -9,7 +9,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>WinForge</AssemblyName>
     <RootNamespace>WinForge</RootNamespace>
-    <Version>0.6.0</Version>
+    <Version>0.7.0</Version>
     <Company>WinForge Project</Company>
     <Product>WinForge</Product>
     <Description>Windows image customisation workspace</Description>

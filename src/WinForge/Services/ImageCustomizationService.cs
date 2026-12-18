@@ -120,7 +120,7 @@ public sealed class ImageCustomizationService(DismService dismService, CommandRu
         finally
         {
             if (registryLoaded)
-                await TryUnloadHiveAsync(hiveName);
+                await TryUnloadHiveAsync(hiveName, log);
         }
     }
 
@@ -171,7 +171,7 @@ public sealed class ImageCustomizationService(DismService dismService, CommandRu
         result.EnsureSuccess("Изменение офлайн-реестра");
     }
 
-    private async Task TryUnloadHiveAsync(string hiveName)
+    private async Task TryUnloadHiveAsync(string hiveName, Action<string>? log)
     {
         try
         {
@@ -179,9 +179,10 @@ public sealed class ImageCustomizationService(DismService dismService, CommandRu
             var result = await runner.RunAsync(regPath, ["unload", hiveName]);
             result.EnsureSuccess("Отключение офлайн-улья реестра");
         }
-        catch
+        catch (Exception ex)
         {
-            // Do not hide the original integration error. The log still contains the DISM/registry output.
+            // Do not hide the original integration error, but report a possibly still-loaded hive.
+            log?.Invoke($"Предупреждение: не удалось отключить {hiveName}: {ex.Message}");
         }
     }
 

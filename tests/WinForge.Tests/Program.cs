@@ -65,6 +65,11 @@ try
         "Microsoft.Windows.StartMenuExperienceHost_cw5n1h2txyewy",
         "Microsoft.Windows.StartMenuExperienceHost");
 
+    WriteManifest(
+        windowsApps,
+        "Contoso.Versioned_1.0.0.0_x64__publisher",
+        "Contoso.Versioned");
+
     var packages = new[]
     {
         new ProvisionedAppxPackage
@@ -93,6 +98,11 @@ try
         {
             PackageName = "Contoso.Unknown_1.0.0.0_neutral__publisher",
             Version = "1.0.0.0"
+        },
+        new ProvisionedAppxPackage
+        {
+            PackageName = "Contoso.Versioned_2.0.0.0_x64__publisher",
+            Version = "2.0.0.0"
         }
     };
 
@@ -103,6 +113,7 @@ try
     var resources = analyzed.Single(x => x.PackageName.StartsWith("Contoso.Resources_", StringComparison.Ordinal));
     var system = analyzed.Single(x => x.PackageName.StartsWith("Microsoft.Windows.StartMenuExperienceHost_", StringComparison.Ordinal));
     var unknown = analyzed.Single(x => x.PackageName.StartsWith("Contoso.Unknown_", StringComparison.Ordinal));
+    var mismatchedVersion = analyzed.Single(x => x.PackageName.StartsWith("Contoso.Versioned_", StringComparison.Ordinal));
 
     Assert(editor.ManifestFound, "ordinary Appx manifest must be discovered");
     Assert(editor.PackageKind == "Приложение", "ResourceId '~' must not be misclassified as a resource package");
@@ -112,6 +123,7 @@ try
     Assert(resources.IsResourcePackage && resources.IsProtected, "resource packages must be protected");
     Assert(system.IsSystemPackage && system.IsProtected, "SystemApps packages must be protected");
     Assert(!unknown.ManifestFound && unknown.PackageKind == "Неизвестен", "missing manifests must be reported as unknown");
+    Assert(!mismatchedVersion.ManifestFound && mismatchedVersion.PackageKind == "Неизвестен", "manifests from a different package version must not be used");
 
     const string appxOutput = """
         PackageName : Contoso.Editor_1.0.0.0_x64__publisher
@@ -180,6 +192,112 @@ try
         unsafeIdRejected = true;
     }
     Assert(unsafeIdRejected, "Hyper-V planner must reject path traversal in VM identifiers");
+
+    var swmDirectory = Path.Combine(tempRoot, "SplitWim");
+    Directory.CreateDirectory(swmDirectory);
+    var swm1 = Path.Combine(swmDirectory, "install.swm");
+    var swm2 = Path.Combine(swmDirectory, "install2.swm");
+    var swm3 = Path.Combine(swmDirectory, "install3.swm");
+    File.WriteAllText(swm1, "part1");
+    File.WriteAllText(swm2, "part2");
+    File.WriteAllText(swm3, "part3");
+    var splitParts = SplitImageSetInspector.GetParts(swmDirectory);
+    Assert(splitParts.Count == 3, "a complete split WIM set must be discovered");
+    Assert(Path.GetFileName(splitParts[0]) == "install.swm" &&
+           Path.GetFileName(splitParts[1]) == "install2.swm" &&
+           Path.GetFileName(splitParts[2]) == "install3.swm",
+        "split WIM segments must be returned in numeric order");
+    File.Delete(swm2);
+    var gapRejected = false;
+    try
+    {
+        SplitImageSetInspector.GetParts(swmDirectory);
+    }
+    catch (InvalidDataException)
+    {
+        gapRejected = true;
+    }
+    Assert(gapRejected, "a missing SWM segment must be rejected");
+
+    var answerService = new WindowsSetupAnswerFileService();
+    var setupOptions = new WindowsSetupOptions
+    {
+        UiLanguage = "ru-RU",
+        InputLocale = "0419:00000419",
+        SystemLocale = "ru-RU",
+        UserLocale = "ru-RU",
+        TimeZone = "UTC",
+        ComputerName = "WF-TEST",
+        HideEulaPage = true,
+        HideWirelessSetupInOobe = true
+    };
+    var answerXml = answerService.Generate(setupOptions);
+    var parsedAnswer = System.Xml.Linq.XDocument.Parse(answerXml);
+    Assert(parsedAnswer.Root is not null && parsedAnswer.Root.Name.LocalName == "unattend", "generated answer file must be well-formed XML");
+    Assert(answerXml.Contains(WindowsSetupAnswerFileService.GeneratedMarker, StringComparison.Ordinal),
+        "generated answer files must carry a managed marker");
+    Assert(answerXml.Contains("Microsoft-Windows-International-Core-WinPE", StringComparison.Ordinal),
+        "answer files must configure Windows PE international settings");
+    Assert(answerXml.Contains("Microsoft-Windows-Shell-Setup", StringComparison.Ordinal),
+        "answer files must configure Windows Shell Setup");
+    Assert(answerXml.Contains("WF-TEST", StringComparison.Ordinal),
+        "answer files must include the requested computer name");
+    Assert(answerXml.Contains("HideEULAPage", StringComparison.Ordinal) &&
+           answerXml.Contains("HideWirelessSetupInOOBE", StringComparison.Ordinal),
+        "answer files must include selected OOBE options");
+    Assert(!answerXml.Contains("<Password", StringComparison.OrdinalIgnoreCase) &&
+           !answerXml.Contains("AutoLogon", StringComparison.OrdinalIgnoreCase),
+        "answer files must not create passwords or automatic logon settings");
+
+    var invalidComputerNameRejected = false;
+    try
+    {
+        answerService.Generate(new WindowsSetupOptions { ComputerName = "../BAD" });
+    }
+    catch (ArgumentException)
+    {
+        invalidComputerNameRejected = true;
+    }
+    Assert(invalidComputerNameRejected, "unsafe computer names must be rejected");
+
+    var invalidKeyboardRejected = false;
+    try
+    {
+        answerService.Generate(new WindowsSetupOptions { InputLocale = "invalid-layout" });
+    }
+    catch (ArgumentException)
+    {
+        invalidKeyboardRejected = true;
+    }
+    Assert(invalidKeyboardRejected, "invalid keyboard layout identifiers must be rejected");
+
+    var mediaRoot = Path.Combine(tempRoot, "SetupMedia");
+    Directory.CreateDirectory(mediaRoot);
+    await answerService.ApplyToMediaAsync(mediaRoot, includeAnswerFile: true, options: setupOptions);
+    var managedAnswerPath = Path.Combine(mediaRoot, WindowsSetupAnswerFileService.FileName);
+    Assert(File.Exists(managedAnswerPath), "Autounattend.xml must be added to media when enabled");
+    await answerService.ApplyToMediaAsync(mediaRoot, includeAnswerFile: false, options: setupOptions);
+    Assert(!File.Exists(managedAnswerPath), "WinForge-generated Autounattend.xml must be removable when disabled");
+
+    var userAnswerPath = Path.Combine(mediaRoot, WindowsSetupAnswerFileService.FileName);
+    File.WriteAllText(userAnswerPath, "<unattend />");
+    var userAnswerProtected = false;
+    try
+    {
+        await answerService.ApplyToMediaAsync(mediaRoot, includeAnswerFile: true, options: setupOptions);
+    }
+    catch (IOException)
+    {
+        userAnswerProtected = true;
+    }
+    Assert(userAnswerProtected, "user-created Autounattend.xml must never be overwritten");
+    await answerService.ApplyToMediaAsync(mediaRoot, includeAnswerFile: false, options: setupOptions);
+    Assert(File.Exists(userAnswerPath) && File.ReadAllText(userAnswerPath) == "<unattend />",
+        "user-created Autounattend.xml must remain unchanged when the feature is disabled");
+
+    Console.WriteLine("PASS: Split WIM segment ordering and gap detection");
+    Console.WriteLine("PASS: Autounattend generation and validation");
+    Console.WriteLine("PASS: user Autounattend protection and generated file cleanup");
 
     Console.WriteLine("PASS: Hyper-V VM plan defaults and offline network isolation");
     Console.WriteLine("PASS: Hyper-V planner rejects unsafe ISO inputs and VM identifiers");

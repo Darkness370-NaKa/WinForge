@@ -185,7 +185,7 @@ catch {
 
         var oemRoot = Path.Combine(workspace.IsoRootPath, "sources", "$OEM$");
         var installerTarget = Path.Combine(oemRoot, "$1", "WinForge", "Installers");
-        var scriptsTarget = Path.Combine(oemRoot, "$", "Setup", "Scripts");
+        var scriptsTarget = Path.Combine(oemRoot, string.Concat("$", "$"), "Setup", "Scripts");
 
         var cmdPath = Path.Combine(scriptsTarget, "SetupComplete.cmd");
         var psPath = Path.Combine(scriptsTarget, "WinForgeSetupComplete.ps1");

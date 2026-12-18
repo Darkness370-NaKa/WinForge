@@ -46,7 +46,7 @@ jobs:
           Run WinForge.exe to start the application.
           No installation is required.
 
-          Current version: 0.6.0
+          Current version: 0.7.0
           "@ | Set-Content -Path publish/PORTABLE-README.txt -Encoding utf8
           Compress-Archive -Path publish/* -DestinationPath WinForge-win-x64.zip -Force
 

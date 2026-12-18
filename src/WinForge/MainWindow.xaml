@@ -354,7 +354,7 @@
                         <Border Style="{StaticResource CardStyle}" Margin="0,16,0,16">
                             <StackPanel>
                                 <TextBlock Text="Встроенные приложения Windows (Appx)" FontSize="18" FontWeight="Bold"/>
-                                <TextBlock Text="Просмотрите provisioned Appx-пакеты выбранного офлайн-образа. Снятие предустановки не позволяет регистрировать пакет для новых профилей. Уже существующие профили, в которых приложение зарегистрировано, сохранят его: их удаление требует отдельной per-user операции, которую WinForge пока не выполняет."
+                                <TextBlock Text="Просмотрите provisioned Appx-пакеты выбранного офлайн-образа. WinForge снимает provisioning через DISM и регистрирует отложенное удаление выбранных приложений в существующих профилях: при следующем входе каждого пользователя запускается Remove-AppxPackage в его контексте. Новые профили уже не получают снятые пакеты."
                                            FontSize="11" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" LineHeight="17" Margin="0,5,0,14"/>
                                 <WrapPanel>
                                     <Button x:Name="RefreshAppxPackagesButton" Style="{StaticResource SecondaryButton}" Content="Сканировать Appx" Click="RefreshAppxPackages_Click" Margin="0,0,8,8"/>
@@ -440,6 +440,53 @@
                                             Click="BuildIso_Click" Margin="0,0,8,8"/>
                                     <Button x:Name="VerifyIsoButton" Style="{StaticResource SecondaryButton}" Content="Проверить готовый ISO" Click="VerifyIso_Click" Margin="0,0,8,8"/>
                                 </WrapPanel>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource CardStyle}" Margin="0,16,0,16">
+                            <StackPanel>
+                                <TextBlock Text="Разделение install.wim для FAT32" FontSize="18" FontWeight="Bold"/>
+                                <TextBlock Text="Создайте комплект install.swm/install2.swm/... в отдельной временной копии ISO. Рабочий install.wim останется без изменений; части SWM будут записаны в итоговый ISO."
+                                           FontSize="11" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" LineHeight="17" Margin="0,5,0,12"/>
+                                <CheckBox x:Name="SplitInstallImageBox" Content="Разделить install.wim на части SWM для FAT32"
+                                          Checked="BuildFormatOptions_Changed" Unchecked="BuildFormatOptions_Changed"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,7,0,0">
+                                    <TextBlock Text="Размер части (МБ):" VerticalAlignment="Center" FontSize="11" Margin="0,0,10,0"/>
+                                    <TextBox x:Name="SplitImageSizeTextBox" Text="3800" Width="90" Padding="8"
+                                             LostFocus="BuildFormatOptions_Changed"/>
+                                </StackPanel>
+                                <TextBlock Text="Допустимый диапазон: 512–3990 МБ. Для FAT32 обычно используют 3800 МБ. Создание split-WIM требует дополнительного места для временной копии ISO."
+                                           FontSize="10" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" LineHeight="16" Margin="0,9,0,0"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource CardStyle}" Margin="0,16,0,16">
+                            <StackPanel>
+                                <TextBlock Text="Автоматизация Windows Setup" FontSize="18" FontWeight="Bold"/>
+                                <TextBlock Text="Создайте Autounattend.xml для локали, раскладки, имени компьютера и отдельных страниц OOBE. Файл можно сохранить отдельно или включить в корень итогового ISO."
+                                           FontSize="11" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" LineHeight="17" Margin="0,5,0,12"/>
+                                <CheckBox x:Name="IncludeAnswerFileBox" Content="Включить Autounattend.xml в корень итогового ISO"
+                                          Checked="SetupOptions_Changed" Unchecked="SetupOptions_Changed"/>
+                                <TextBlock Text="Язык интерфейса (например, ru-RU)" FontSize="10" Foreground="{DynamicResource MutedBrush}" Margin="0,8,0,3"/>
+                                <TextBox x:Name="SetupUiLanguageBox" Text="ru-RU" Padding="8" LostFocus="SetupOptions_Changed"/>
+                                <TextBlock Text="Раскладка (KLID, например 0419:00000419)" FontSize="10" Foreground="{DynamicResource MutedBrush}" Margin="0,8,0,3"/>
+                                <TextBox x:Name="SetupInputLocaleBox" Text="0419:00000419" Padding="8" LostFocus="SetupOptions_Changed"/>
+                                <TextBlock Text="Системная локаль" FontSize="10" Foreground="{DynamicResource MutedBrush}" Margin="0,8,0,3"/>
+                                <TextBox x:Name="SetupSystemLocaleBox" Text="ru-RU" Padding="8" LostFocus="SetupOptions_Changed"/>
+                                <TextBlock Text="Локаль пользователя" FontSize="10" Foreground="{DynamicResource MutedBrush}" Margin="0,8,0,3"/>
+                                <TextBox x:Name="SetupUserLocaleBox" Text="ru-RU" Padding="8" LostFocus="SetupOptions_Changed"/>
+                                <TextBlock Text="Часовой пояс Windows (например, Russian Standard Time)" FontSize="10" Foreground="{DynamicResource MutedBrush}" Margin="0,8,0,3"/>
+                                <TextBox x:Name="SetupTimeZoneBox" Text="Russian Standard Time" Padding="8" LostFocus="SetupOptions_Changed"/>
+                                <TextBlock Text="Имя компьютера (необязательно, до 15 символов)" FontSize="10" Foreground="{DynamicResource MutedBrush}" Margin="0,8,0,3"/>
+                                <TextBox x:Name="SetupComputerNameBox" Padding="8" LostFocus="SetupOptions_Changed"/>
+                                <CheckBox x:Name="HideEulaPageBox" Content="Скрыть страницу лицензии в OOBE"
+                                          Checked="SetupOptions_Changed" Unchecked="SetupOptions_Changed"/>
+                                <CheckBox x:Name="HideWirelessSetupBox" Content="Скрыть страницу настройки Wi-Fi в OOBE"
+                                          Checked="SetupOptions_Changed" Unchecked="SetupOptions_Changed"/>
+                                <Button x:Name="SaveAnswerFileButton" Style="{StaticResource SecondaryButton}" Content="Сохранить Autounattend.xml отдельно"
+                                        Click="SaveAnswerFile_Click" HorizontalAlignment="Left" Margin="0,8,0,0"/>
+                                <Border Background="{DynamicResource AppBackground}" CornerRadius="10" Padding="12" Margin="0,12,0,0">
+                                    <TextBlock Text="WinForge не записывает пароли, ключи продукта, автоматический вход в систему или разметку/форматирование диска. Параметры локали должны поддерживаться языком исходного образа. Генератор создаёт файл ответов для Windows Setup, но его необходимо проверить в тестовой VM перед использованием на реальном ПК."
+                                               FontSize="10" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" LineHeight="17"/>
+                                </Border>
                             </StackPanel>
                         </Border>
                         <Border Style="{StaticResource CardStyle}" Margin="0,16,0,16">

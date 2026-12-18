@@ -76,9 +76,9 @@
   <main>
     <section class="hero wrap">
       <div>
-        <div class="eyebrow"><span class="dot"></span> ПРЕДВАРИТЕЛЬНАЯ ВЕРСИЯ <span id="version">0.6.0</span></div>
+        <div class="eyebrow"><span class="dot"></span> ПРЕДВАРИТЕЛЬНАЯ ВЕРСИЯ <span id="version">0.7.0</span></div>
         <h1>Соберите Windows<br><span>по-своему.</span></h1>
-        <p class="lead">WinForge — рабочая среда для подготовки собственных образов Windows. Читайте редакции WIM/ESD, монтируйте образ через DISM, интегрируйте INF-файлы или каталоги драйверов, управляйте provisioned Appx, добавляйте обои, шрифты и системные настройки, сравнивайте профили и проверяйте ISO перед сборкой.</p>
+        <p class="lead">WinForge — рабочая среда для подготовки собственных образов Windows. Читайте редакции WIM/ESD/SWM, монтируйте образ через DISM, интегрируйте INF-драйверы, управляйте Appx-пакетами и существующими профилями, создавайте Autounattend.xml, делите WIM для FAT32 и проверяйте ISO в Hyper-V.</p>
         <div class="actions">
           <a class="btn primary" id="download" href="https://github.com/Darkness370-NaKa/WinForge/releases/tag/nightly">↓ Скачать WinForge</a>
           <a class="btn secondary" href="https://github.com/Darkness370-NaKa/WinForge">Посмотреть на GitHub ↗</a>
@@ -112,11 +112,14 @@
         <article class="feature"><div class="feature-icon">⚙</div><h3>Компоненты Windows</h3><p>Просматривайте Optional Features offline-образа и явно включайте или отключайте отмеченные компоненты через DISM.</p></article>
         <article class="feature"><div class="feature-icon">✓</div><h3>Профили и сравнение</h3><p>Сохраняйте профиль, открывайте его позже и сравнивайте две конфигурации по драйверам, приложениям и настройкам.</p></article>
         <article class="feature"><div class="feature-icon">⌕</div><h3>Проверка ISO</h3><p>Проверяйте структуру ISO, BIOS/UEFI-файлы и чтение WIM через DISM. После проверки считается SHA-256.</p></article>
+        <article class="feature"><div class="feature-icon">⇄</div><h3>SWM и FAT32</h3><p>Открывайте разделённые install.swm наборы через рабочую конвертацию в WIM и делите готовый WIM на части для FAT32.</p></article>
+        <article class="feature"><div class="feature-icon">⌘</div><h3>Autounattend.xml</h3><p>Генерируйте файл ответов Windows Setup для языка, раскладки, часового пояса, имени ПК и отдельных этапов OOBE.</p></article>
+        <article class="feature"><div class="feature-icon">▦</div><h3>Appx для профилей</h3><p>Снятие provisioning сочетается с безопасной отложенной per-user очисткой при следующем входе пользователя.</p></article>
         <article class="feature"><div class="feature-icon">▣</div><h3>Тестовая VM Hyper-V</h3><p>Создавайте отдельную Generation 2 VM без сети, загружайте готовый ISO в VMConnect и сохраняйте ручной отчёт JSON/Markdown.</p></article>
         <article class="feature"><div class="feature-icon">↗</div><h3>Portable EXE</h3><p>Скачивайте автономную Windows x64-сборку приложения из GitHub Releases. Каждый push в main обновляет preview-релиз.</p></article>
       </div>
     </section>
-    <div class="notice wrap"><span>ⓘ</span><div><strong>Текущий этап разработки.</strong> Версия 0.6.0 добавляет граф зависимостей Appx, защиту framework/resource/system-пакетов, управление Optional Features и автоматическую проверку готового ISO с чтением WIM через DISM. Снятие Appx provisioning не удаляет приложение из уже зарегистрированных пользовательских профилей. Новый Hyper-V workflow создаёт VM без сети и открывает консоль для ручной проверки установки; автоматическое подтверждение успешной установки пока не выполняется.</div></div>
+    <div class="notice wrap"><span>ⓘ</span><div><strong>Текущий этап разработки.</strong> Версия 0.7.0 добавляет граф зависимостей Appx, защиту framework/resource/system-пакетов, управление Optional Features и автоматическую проверку готового ISO с чтением WIM через DISM. Снятие Appx provisioning не удаляет приложение из уже зарегистрированных пользовательских профилей. Новый Hyper-V workflow создаёт VM без сети и открывает консоль для ручной проверки установки; автоматическое подтверждение успешной установки пока не выполняется.</div></div>
   </main>
   <footer class="wrap"><span>© 2026 WinForge Project · Open development</span><span>Windows 10/11 · x64 · Portable</span></footer>
   <script>
@@ -124,7 +127,7 @@
       .then(r => { if (!r.ok) throw new Error("No release yet"); return r.json(); })
       .then(release => {
         const asset = (release.assets || []).find(a => a.name === "WinForge-win-x64.zip");
-        document.getElementById("version").textContent = release.tag_name || "latest";
+        // Keep the application version visible; "nightly" is the preview release tag.
         if (asset) {
           document.getElementById("download").href = asset.browser_download_url;
           document.getElementById("release-note").textContent = "Последняя предварительная сборка: " + release.tag_name + " · Windows x64 · Portable ZIP";

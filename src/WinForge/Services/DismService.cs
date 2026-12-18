@@ -31,18 +31,18 @@ public sealed class DismService(CommandRunner runner)
         CancellationToken cancellationToken = default)
     {
         if (!File.Exists(imageFile))
-            throw new FileNotFoundException("Файл install.wim / install.esd не найден.", imageFile);
+            throw new FileNotFoundException("Файл install.wim / install.esd / install.swm не найден.", imageFile);
 
         var result = await runner.RunAsync(DismPath,
             ["/English", "/Get-WimInfo", $"/WimFile:{imageFile}"],
             cancellationToken: cancellationToken);
 
         result.EnsureSuccess("Чтение сведений об образе DISM");
-        var images = ParseImageInfo(result.StandardOutput);
+        var images = ParseImageInfo(result.StandardOutput, imageFile);
 
         if (images.Count == 0)
             throw new InvalidDataException(
-                "DISM не вернул список редакций. Убедитесь, что install.wim или install.esd не повреждён.");
+                "DISM не вернул список редакций. Убедитесь, что install.wim, install.esd или install.swm не повреждён и что все части SWM находятся в одной папке.");
 
         return images;
     }
@@ -70,6 +70,143 @@ public sealed class DismService(CommandRunner runner)
         ], cancellationToken: cancellationToken);
 
         result.EnsureSuccess("Экспорт ESD/WIM в рабочий WIM");
+    }
+
+
+    public async Task ApplySplitImageAsync(
+        string firstSwmPath,
+        string swmFilePattern,
+        int index,
+        string applyDirectory,
+        Action<string>? log = null,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureAdministrator();
+        if (!File.Exists(firstSwmPath))
+            throw new FileNotFoundException("Первый файл install.swm не найден.", firstSwmPath);
+        if (index < 1)
+            throw new ArgumentOutOfRangeException(nameof(index));
+        if (Directory.Exists(applyDirectory) && Directory.EnumerateFileSystemEntries(applyDirectory).Any())
+            throw new IOException("Каталог применения SWM должен быть пустым.");
+
+        Directory.CreateDirectory(applyDirectory);
+        _ = SplitImageSetInspector.GetParts(Path.GetDirectoryName(firstSwmPath)!);
+        log?.Invoke($"Применение разделённого образа SWM (индекс {index})...");
+        var result = await runner.RunAsync(DismPath,
+        [
+            "/Apply-Image",
+            $"/ImageFile:{firstSwmPath}",
+            $"/SWMFile:{swmFilePattern}",
+            $"/Index:{index}",
+            $"/ApplyDir:{applyDirectory}",
+            "/CheckIntegrity",
+            "/Verify"
+        ], cancellationToken: cancellationToken);
+        result.EnsureSuccess("Применение разделённого SWM-образа");
+    }
+
+    public async Task CaptureImageAsync(
+        string captureDirectory,
+        string destinationWim,
+        string imageName,
+        string? description = null,
+        Action<string>? log = null,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureAdministrator();
+        if (!Directory.Exists(captureDirectory))
+            throw new DirectoryNotFoundException($"Каталог для создания WIM не найден: {captureDirectory}");
+        if (string.IsNullOrWhiteSpace(imageName))
+            throw new ArgumentException("Для нового WIM требуется имя редакции.", nameof(imageName));
+
+        var fullDestination = Path.GetFullPath(destinationWim);
+        Directory.CreateDirectory(Path.GetDirectoryName(fullDestination)!);
+        if (File.Exists(fullDestination))
+            throw new IOException($"Файл назначения уже существует: {fullDestination}");
+
+        var temporaryWim = Path.Combine(
+            Path.GetDirectoryName(fullDestination)!,
+            $"{Path.GetFileNameWithoutExtension(fullDestination)}.{Guid.NewGuid():N}.capture.wim");
+        try
+        {
+            log?.Invoke($"Создание редактируемого WIM из выбранной редакции: {imageName}");
+            var arguments = new List<string>
+            {
+                "/Capture-Image",
+                $"/ImageFile:{temporaryWim}",
+                $"/CaptureDir:{Path.GetFullPath(captureDirectory)}",
+                $"/Name:{imageName}",
+                "/Compress:max",
+                "/CheckIntegrity",
+                "/Verify",
+                "/EA"
+            };
+            if (!string.IsNullOrWhiteSpace(description))
+                arguments.Add($"/Description:{description}");
+
+            var result = await runner.RunAsync(DismPath, arguments, cancellationToken: cancellationToken);
+            result.EnsureSuccess("Создание редактируемого WIM из SWM");
+            if (!File.Exists(temporaryWim) || new FileInfo(temporaryWim).Length == 0)
+                throw new InvalidOperationException("DISM завершился без ошибки, но итоговый WIM не создан.");
+
+            File.Move(temporaryWim, fullDestination);
+            log?.Invoke($"Создан рабочий WIM: {fullDestination}");
+        }
+        catch
+        {
+            if (File.Exists(temporaryWim))
+                File.Delete(temporaryWim);
+            throw;
+        }
+    }
+
+    public async Task SplitImageAsync(
+        string sourceWim,
+        string destinationFirstSwm,
+        int fileSizeMb,
+        Action<string>? log = null,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureAdministrator();
+        if (!File.Exists(sourceWim))
+            throw new FileNotFoundException("Исходный WIM не найден.", sourceWim);
+        if (fileSizeMb is < 512 or > 3990)
+            throw new ArgumentOutOfRangeException(nameof(fileSizeMb), "Для FAT32 задайте размер части от 512 до 3990 МБ.");
+
+        var destinationDirectory = Path.GetDirectoryName(Path.GetFullPath(destinationFirstSwm))!;
+        Directory.CreateDirectory(destinationDirectory);
+        if (!Path.GetFileName(destinationFirstSwm).Equals("install.swm", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("Имя первого разделённого файла должно быть install.swm.", nameof(destinationFirstSwm));
+        if (SplitImageSetInspector.GetPartsIfPresent(destinationDirectory).Count > 0)
+            throw new IOException("В целевом каталоге уже есть install*.swm. Существующие части не будут перезаписаны.");
+
+        log?.Invoke($"Разделение install.wim на SWM-части до {fileSizeMb} МБ...");
+        var result = await runner.RunAsync(DismPath,
+        [
+            "/Split-Image",
+            $"/ImageFile:{Path.GetFullPath(sourceWim)}",
+            $"/SWMFile:{Path.GetFullPath(destinationFirstSwm)}",
+            $"/FileSize:{fileSizeMb}",
+            "/CheckIntegrity"
+        ], cancellationToken: cancellationToken);
+        result.EnsureSuccess("Разделение WIM на SWM");
+        var parts = SplitImageSetInspector.GetParts(destinationDirectory);
+        const long Fat32MaximumFileBytes = 4L * 1024 * 1024 * 1024 - 1;
+        var oversizedParts = parts
+            .Where(path => new FileInfo(path).Length > Fat32MaximumFileBytes)
+            .ToList();
+        if (oversizedParts.Count > 0)
+        {
+            foreach (var part in parts)
+            {
+                try { File.Delete(part); }
+                catch { /* Preserve the original DISM error and report below. */ }
+            }
+            throw new InvalidDataException(
+                "DISM создал часть SWM больше максимального размера FAT32: " +
+                string.Join(", ", oversizedParts.Select(path => Path.GetFileName(path))));
+        }
+        log?.Invoke($"Создано SWM-файлов: {parts.Count}. Все части помещаются в лимит FAT32.");
     }
 
     public async Task MountImageAsync(
@@ -212,8 +349,7 @@ public sealed class DismService(CommandRunner runner)
         var result = await runner.RunAsync(DismPath,
             ["/English", "/Get-MountedWimInfo"],
             cancellationToken: cancellationToken);
-        if (result.ExitCode != 0)
-            return false;
+        result.EnsureSuccess("Получение списка смонтированных WIM через DISM");
 
         var normalized = Path.GetFullPath(mountDirectory)
             .TrimEnd(Path.DirectorySeparatorChar);
@@ -259,7 +395,7 @@ public sealed class DismService(CommandRunner runner)
         result.EnsureSuccess($"Удаление Appx-пакета {packageName}");
     }
 
-    private static List<WindowsImageInfo> ParseImageInfo(string output)
+    private static List<WindowsImageInfo> ParseImageInfo(string output, string imageFile)
     {
         var matches = Regex.Matches(output,
             @"(?im)^\s*Index\s*:\s*(\d+)\s*$");
@@ -290,7 +426,8 @@ public sealed class DismService(CommandRunner runner)
                 Index = index,
                 Name = name,
                 Description = description,
-                SizeBytes = size
+                SizeBytes = size,
+                SourceFormat = Path.GetExtension(imageFile).TrimStart('.').ToUpperInvariant()
             });
         }
 

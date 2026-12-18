@@ -6,11 +6,14 @@ namespace WinForge.Services;
 public sealed class BuildPreflightService
 {
     private const string GeneratedSetupCompleteMarker = "WinForge generated SetupComplete entry point";
+    private const string GeneratedAnswerFileMarker = "WinForge generated answer file";
 
     public IReadOnlyList<BuildValidationIssue> Validate(
         ImageWorkspace workspace,
         string? outputIso,
-        IEnumerable<InstallerPackage> installers)
+        IEnumerable<InstallerPackage> installers,
+        bool includeAnswerFile = false,
+        int? splitImageFileSizeMb = null)
     {
         var issues = new List<BuildValidationIssue>();
         void Error(string message) => issues.Add(new BuildValidationIssue(message, true));
@@ -26,7 +29,7 @@ public sealed class BuildPreflightService
         }
 
         if (!File.Exists(workspace.InstallWimPath))
-            Error("В sources не найден install.wim. Сборка ожидает сохранённый WIM.");
+            Error("В sources не найден install.wim. Рабочая редакция должна быть сохранена в редактируемый WIM.");
 
         var sourcesDirectory = Path.Combine(workspace.IsoRootPath, "sources");
         if (!File.Exists(Path.Combine(sourcesDirectory, "boot.wim")))
@@ -42,6 +45,50 @@ public sealed class BuildPreflightService
         var oscdimg = FindOscdimg();
         if (oscdimg is null)
             Error("Не найден oscdimg.exe. Установите Windows ADK → Deployment Tools или задайте WINFORGE_OSCDIMG.");
+
+        if (splitImageFileSizeMb is not null)
+        {
+            if (splitImageFileSizeMb is < 512 or > 3990)
+                Error("Размер split-WIM должен быть от 512 до 3990 МБ, чтобы каждая часть помещалась на FAT32.");
+            else
+            {
+                try
+                {
+                    var bytes = Directory.EnumerateFiles(workspace.IsoRootPath, "*", SearchOption.AllDirectories)
+                        .Sum(path => new FileInfo(path).Length);
+                    var wimBytes = new FileInfo(workspace.InstallWimPath).Length;
+                    var root = Path.GetPathRoot(workspace.RootPath)
+                        ?? throw new InvalidOperationException("Не удалось определить диск рабочей папки.");
+                    var free = new DriveInfo(root).AvailableFreeSpace;
+                    var required = checked(bytes + wimBytes + 2L * 1024 * 1024 * 1024);
+                    if (free < required)
+                        Error($"Для временной копии ISO и разделения WIM требуется примерно {required / (1024d * 1024 * 1024):0.0} ГБ; доступно {free / (1024d * 1024 * 1024):0.0} ГБ.");
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OverflowException)
+                {
+                    Error($"Не удалось проверить место для split-WIM: {ex.Message}");
+                }
+            }
+        }
+
+        var answerFilePath = Path.Combine(workspace.IsoRootPath, WindowsSetupAnswerFileService.FileName);
+        if (File.Exists(answerFilePath))
+        {
+            try
+            {
+                var generated = File.ReadLines(answerFilePath).Take(4)
+                    .Any(line => line.Contains(GeneratedAnswerFileMarker, StringComparison.OrdinalIgnoreCase));
+
+                if (includeAnswerFile && !generated)
+                    Error("Найден пользовательский Autounattend.xml. WinForge не будет перезаписывать его.");
+                else if (!includeAnswerFile && !generated)
+                    Warning("Пользовательский Autounattend.xml останется в итоговом ISO и может быть автоматически применён Windows Setup.");
+            }
+            catch (Exception ex)
+            {
+                Error($"Не удалось проверить Autounattend.xml: {ex.Message}");
+            }
+        }
 
         var enabledInstallers = installers.Where(x => x.IsEnabled).ToList();
         foreach (var installer in enabledInstallers)

@@ -1,5 +1,5 @@
-using System.IO;
 using System.Diagnostics;
+using System.IO;
 using System.Text;
 
 namespace WinForge.Services;
@@ -25,6 +25,9 @@ public sealed class CommandRunner
         string? workingDirectory = null,
         CancellationToken cancellationToken = default)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(executable);
+        ArgumentNullException.ThrowIfNull(arguments);
+
         var startInfo = new ProcessStartInfo
         {
             FileName = executable,
@@ -43,16 +46,51 @@ public sealed class CommandRunner
         using var process = new Process { StartInfo = startInfo };
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             if (!process.Start())
                 throw new InvalidOperationException($"Не удалось запустить процесс: {executable}");
 
-            var stdoutTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
-            var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
+            // Drain both streams without a cancellation token so a cancelled process cannot
+            // deadlock because stdout/stderr buffers become full while it is being terminated.
+            var stdoutTask = process.StandardOutput.ReadToEndAsync();
+            var stderrTask = process.StandardError.ReadToEndAsync();
 
-            await process.WaitForExitAsync(cancellationToken);
+            try
+            {
+                await process.WaitForExitAsync(cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                try
+                {
+                    if (!process.HasExited)
+                        process.Kill(entireProcessTree: true);
+                }
+                catch (InvalidOperationException)
+                {
+                    // The process exited between HasExited and Kill.
+                }
+                catch (System.ComponentModel.Win32Exception)
+                {
+                    // Preserve cancellation as the primary outcome.
+                }
+
+                try
+                {
+                    await process.WaitForExitAsync(CancellationToken.None);
+                }
+                catch (InvalidOperationException)
+                {
+                    // The process has already exited.
+                }
+
+                await Task.WhenAll(stdoutTask, stderrTask);
+                throw;
+            }
+
             var stdout = await stdoutTask;
             var stderr = await stderrTask;
-
             return new CommandResult(process.ExitCode, stdout, stderr);
         }
         catch (System.ComponentModel.Win32Exception ex)

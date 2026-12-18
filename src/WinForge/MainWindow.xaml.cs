@@ -23,6 +23,8 @@ public partial class MainWindow : Window
     private readonly AppxDependencyAnalyzer _appxDependencyAnalyzer = new();
     private readonly IsoVerificationService _isoVerificationService;
     private readonly HyperVTestService _hyperVTestService;
+    private readonly OfflineAppxCleanupService _offlineAppxCleanupService;
+    private readonly WindowsSetupAnswerFileService _answerFileService = new();
     private HyperVTestSession? _hyperVTestSession;
     private string? _hyperVTestIsoPath;
     private readonly JsonSerializerOptions _jsonOptions = new() { WriteIndented = true };
@@ -49,6 +51,7 @@ public partial class MainWindow : Window
         _offlineRegistryService = new OfflineRegistryService(_commandRunner);
         _isoVerificationService = new IsoVerificationService(_commandRunner);
         _hyperVTestService = new HyperVTestService(_commandRunner);
+        _offlineAppxCleanupService = new OfflineAppxCleanupService(_commandRunner);
 
         InstallerPackagesGrid.ItemsSource = _profile.InstallerPackages;
         RefreshUi();
@@ -354,6 +357,29 @@ public partial class MainWindow : Window
 
         if (dialog.ShowDialog(this) != true) return;
 
+        var includeAnswerFile = IncludeAnswerFileBox.IsChecked == true;
+        int? splitImageFileSizeMb = null;
+        if (SplitInstallImageBox.IsChecked == true)
+        {
+            if (!int.TryParse(SplitImageSizeTextBox.Text,
+                System.Globalization.NumberStyles.Integer,
+                System.Globalization.CultureInfo.InvariantCulture,
+                out var parsedSplitSize))
+            {
+                MessageBox.Show(this, "Укажите целый размер части split-WIM в мегабайтах.",
+                    "Некорректный размер SWM", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            splitImageFileSizeMb = parsedSplitSize;
+        }
+
+        _profile.SetupOptions = ReadSetupOptionsFromUi();
+        _profile.IncludeAnswerFile = includeAnswerFile;
+        _profile.SplitInstallImageOutput = splitImageFileSizeMb is not null;
+        if (splitImageFileSizeMb is not null)
+            _profile.SplitImageFileSizeMb = splitImageFileSizeMb.Value;
+
         var enabledInstallers = _profile.InstallerPackages.Where(x => x.IsEnabled).ToList();
         var includeInstallers = false;
         if (enabledInstallers.Count > 0)
@@ -366,7 +392,11 @@ public partial class MainWindow : Window
         }
 
         var preflight = _buildPreflightService.Validate(
-            _workspace, dialog.FileName, includeInstallers ? enabledInstallers : []);
+            _workspace,
+            dialog.FileName,
+            includeInstallers ? enabledInstallers : [],
+            includeAnswerFile,
+            splitImageFileSizeMb);
         DisplayBuildValidation(preflight);
         var blockingIssues = preflight.Where(x => x.IsBlocking).ToList();
         if (blockingIssues.Count > 0)
@@ -389,12 +419,16 @@ public partial class MainWindow : Window
 
         await RunBusyAsync(async () =>
         {
+            await _answerFileService.ApplyToMediaAsync(
+                _workspace.IsoRootPath, includeAnswerFile, _profile.SetupOptions, Log);
+
             if (includeInstallers)
                 await _postInstallService.IntegrateAsync(_workspace, enabledInstallers, Log);
             else
                 await _postInstallService.RemoveGeneratedAsync(_workspace, Log);
 
-            await _isoBuilderService.BuildAsync(_workspace, dialog.FileName, Log);
+            await _isoBuilderService.BuildAsync(
+                _workspace, dialog.FileName, Log, splitImageFileSizeMb);
             _hyperVTestIsoPath = dialog.FileName;
             HyperVTestIsoPathText.Text = dialog.FileName;
             UpdateHyperVTestUi();
@@ -428,10 +462,20 @@ public partial class MainWindow : Window
             return;
         }
 
+        int? splitSizeForValidation = null;
+        if (SplitInstallImageBox.IsChecked == true &&
+            int.TryParse(SplitImageSizeTextBox.Text,
+                System.Globalization.NumberStyles.Integer,
+                System.Globalization.CultureInfo.InvariantCulture,
+                out var parsedSize))
+            splitSizeForValidation = parsedSize;
+
         var issues = _buildPreflightService.Validate(
             _workspace,
             outputIso: null,
-            installers: _profile.InstallerPackages.Where(x => x.IsEnabled));
+            installers: _profile.InstallerPackages.Where(x => x.IsEnabled),
+            includeAnswerFile: IncludeAnswerFileBox.IsChecked == true,
+            splitImageFileSizeMb: splitSizeForValidation);
         DisplayBuildValidation(issues);
 
         var blocking = issues.Where(x => x.IsBlocking).ToList();
@@ -457,6 +501,72 @@ public partial class MainWindow : Window
         var lines = issues.Select(x => (x.IsBlocking ? "✖ " : "• ") + x.Message);
         BuildValidationText.Text = $"Ошибок: {errors}; замечаний/информации: {issues.Count - errors}.{Environment.NewLine}"
             + string.Join(Environment.NewLine, lines);
+    }
+
+    private void SetupOptions_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_isRefreshing)
+            return;
+
+        _profile.SetupOptions = ReadSetupOptionsFromUi();
+        _profile.IncludeAnswerFile = IncludeAnswerFileBox.IsChecked == true;
+        SaveIfProjectHasPath();
+    }
+
+    private void BuildFormatOptions_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_isRefreshing)
+            return;
+
+        _profile.SplitInstallImageOutput = SplitInstallImageBox.IsChecked == true;
+        if (int.TryParse(SplitImageSizeTextBox.Text,
+            System.Globalization.NumberStyles.Integer,
+            System.Globalization.CultureInfo.InvariantCulture,
+            out var size))
+            _profile.SplitImageFileSizeMb = size;
+
+        SaveIfProjectHasPath();
+    }
+
+    private WindowsSetupOptions ReadSetupOptionsFromUi() => new()
+    {
+        UiLanguage = SetupUiLanguageBox.Text.Trim(),
+        InputLocale = SetupInputLocaleBox.Text.Trim(),
+        SystemLocale = SetupSystemLocaleBox.Text.Trim(),
+        UserLocale = SetupUserLocaleBox.Text.Trim(),
+        TimeZone = SetupTimeZoneBox.Text.Trim(),
+        ComputerName = SetupComputerNameBox.Text.Trim(),
+        HideEulaPage = HideEulaPageBox.IsChecked == true,
+        HideWirelessSetupInOobe = HideWirelessSetupBox.IsChecked == true
+    };
+
+    private async void SaveAnswerFile_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var dialog = new SaveFileDialog
+            {
+                Title = "Сохранить файл автоматической установки Windows",
+                Filter = "Файл ответов (*.xml)|*.xml",
+                FileName = WindowsSetupAnswerFileService.FileName,
+                DefaultExt = ".xml",
+                AddExtension = true
+            };
+
+            if (dialog.ShowDialog(this) != true)
+                return;
+
+            _profile.SetupOptions = ReadSetupOptionsFromUi();
+            var path = await _answerFileService.SaveAsync(dialog.FileName, _profile.SetupOptions);
+            SaveIfProjectHasPath();
+            MessageBox.Show(this, $"Autounattend.xml создан:\n{path}",
+                "Файл ответов сохранён", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "Не удалось создать Autounattend.xml",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
     }
 
     private void SelectHyperVTestIso_Click(object sender, RoutedEventArgs e)
@@ -590,7 +700,8 @@ public partial class MainWindow : Window
             RefreshOptionalFeaturesButton, EnableSelectedOptionalFeaturesButton, DisableSelectedOptionalFeaturesButton,
             ValidateBuildButton, BuildIsoButton, VerifyIsoButton,
             CheckHyperVHostButton, SelectHyperVTestIsoButton, CreateHyperVTestVmButton,
-            StartHyperVTestVmButton, SaveHyperVTestReportButton
+            StartHyperVTestVmButton, SaveHyperVTestReportButton,
+            SaveAnswerFileButton
         };
 
         foreach (var control in controls)
@@ -928,7 +1039,7 @@ public partial class MainWindow : Window
             : "";
 
         var answer = MessageBox.Show(this,
-            $"Снять provisioning для {order.Count} Appx-пакетов? Порядок рассчитан так, чтобы сначала обрабатывать приложения, зависящие от других пакетов.\n\n{names}{extraWarning}\n\nОперация касается только provisioning образа: пакеты, зарегистрированные в уже существующих профилях, могут остаться там. Сохраните WIM после операции.",
+            $"Снять provisioning для {order.Count} Appx-пакетов? Порядок рассчитан так, чтобы сначала обрабатывать приложения, зависящие от других пакетов.\n\n{names}{extraWarning}\n\nДля существующих профилей WinForge дополнительно запишет RunOnce, который удалит выбранные приложения при следующем входе каждого пользователя. Для новых профилей provisioning будет снят через DISM. Сохраните WIM после операции.",
             "Подтвердите снятие Appx provisioning", MessageBoxButton.YesNo, MessageBoxImage.Warning);
         if (answer != MessageBoxResult.Yes) return;
 
@@ -936,6 +1047,7 @@ public partial class MainWindow : Window
         {
             var succeeded = 0;
             var failed = new List<string>();
+            var removedPackageNames = new List<string>();
             foreach (var package in order)
             {
                 try
@@ -944,6 +1056,7 @@ public partial class MainWindow : Window
                         _workspace.MountPath, package.PackageName, Log);
                     if (!_profile.RemovedAppxPackages.Contains(package.PackageName, StringComparer.OrdinalIgnoreCase))
                         _profile.RemovedAppxPackages.Add(package.PackageName);
+                    removedPackageNames.Add(package.PackageName);
                     succeeded++;
                 }
                 catch (Exception ex)
@@ -953,15 +1066,41 @@ public partial class MainWindow : Window
                 }
             }
 
-            await LoadAppxPackagesAsync();
-            AppxPackagesSummary.Text =
-                $"Снято provisioning: {succeeded}; ошибок: {failed.Count}. Сохраните WIM, чтобы зафиксировать изменения.";
-            SaveIfProjectHasPath();
-            Log($"Операция Appx завершена. Успешно: {succeeded}; ошибок: {failed.Count}.");
+            OfflineAppxCleanupResult? perUserResult = null;
+            string? perUserError = null;
+            if (removedPackageNames.Count > 0)
+            {
+                try
+                {
+                    perUserResult = await _offlineAppxCleanupService.ScheduleForExistingProfilesAsync(
+                        _workspace, removedPackageNames, Log);
+                }
+                catch (Exception ex)
+                {
+                    perUserError = ex.Message;
+                    Log($"Provisioning снят, но per-user RunOnce не удалось подготовить: {ex.Message}");
+                }
+            }
 
-            if (failed.Count > 0)
-                MessageBox.Show(this, string.Join(Environment.NewLine, failed.Take(8)),
-                    $"Ошибки снятия provisioning ({failed.Count})", MessageBoxButton.OK, MessageBoxImage.Warning);
+            await LoadAppxPackagesAsync();
+            var profileSummary = perUserResult is null
+                ? (perUserError is null ? "Дополнительные пользовательские профили не найдены." : $"Ошибка подготовки per-user очистки: {perUserError}")
+                : $"Per-user очистка запланирована для профилей: {perUserResult.ProfilesScheduled}; пропущено: {perUserResult.ProfilesSkipped.Count}.";
+            AppxPackagesSummary.Text =
+                $"Снято provisioning: {succeeded}; ошибок: {failed.Count}. {profileSummary} Сохраните WIM, чтобы зафиксировать изменения.";
+            SaveIfProjectHasPath();
+            Log($"Операция Appx завершена. Успешно: {succeeded}; ошибок: {failed.Count}. {profileSummary}");
+
+            if (failed.Count > 0 || perUserResult?.ProfilesSkipped.Count > 0 || perUserError is not null)
+            {
+                var details = failed.Take(8).ToList();
+                if (perUserError is not null)
+                    details.Add($"Per-user очистка: {perUserError}");
+                if (perUserResult?.ProfilesSkipped.Count > 0)
+                    details.Add("Профили, для которых RunOnce не создан: " + string.Join(", ", perUserResult.ProfilesSkipped));
+                MessageBox.Show(this, string.Join(Environment.NewLine, details),
+                    "Appx: завершено с замечаниями", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
         });
     }
 
@@ -1225,6 +1364,14 @@ public partial class MainWindow : Window
             Compare("Отключённые компоненты", FileList(left.DisabledOptionalFeatures), FileList(right.DisabledOptionalFeatures));
             Compare("Включённые компоненты", FileList(left.EnabledOptionalFeatures), FileList(right.EnabledOptionalFeatures));
             Compare("Системные настройки", TweakList(left), TweakList(right));
+            var leftSetup = left.SetupOptions ?? new WindowsSetupOptions();
+            var rightSetup = right.SetupOptions ?? new WindowsSetupOptions();
+            Compare("Windows Setup / Autounattend",
+                $"{leftSetup.UiLanguage};{leftSetup.InputLocale};{leftSetup.SystemLocale};{leftSetup.UserLocale};{leftSetup.TimeZone};{leftSetup.ComputerName};{leftSetup.HideEulaPage};{leftSetup.HideWirelessSetupInOobe}",
+                $"{rightSetup.UiLanguage};{rightSetup.InputLocale};{rightSetup.SystemLocale};{rightSetup.UserLocale};{rightSetup.TimeZone};{rightSetup.ComputerName};{rightSetup.HideEulaPage};{rightSetup.HideWirelessSetupInOobe}");
+            Compare("Формат выходного образа",
+                left.SplitInstallImageOutput ? $"SWM {left.SplitImageFileSizeMb} MB" : "WIM",
+                right.SplitInstallImageOutput ? $"SWM {right.SplitImageFileSizeMb} MB" : "WIM");
 
             var report = differences.Count == 0
                 ? "Профили совпадают по сравниваемым параметрам."
@@ -1386,6 +1533,10 @@ public partial class MainWindow : Window
         _profile.LimitDiagnostics = source.LimitDiagnostics;
         _profile.RemoveOneDrive = source.RemoveOneDrive;
         _profile.DisableConsumerFeatures = source.DisableConsumerFeatures;
+        _profile.SetupOptions = source.SetupOptions ?? new WindowsSetupOptions();
+        _profile.IncludeAnswerFile = source.IncludeAnswerFile;
+        _profile.SplitInstallImageOutput = source.SplitInstallImageOutput;
+        _profile.SplitImageFileSizeMb = source.SplitImageFileSizeMb;
         _profile.WorkspacePath = source.WorkspacePath;
         _profile.WorkspaceImageName = source.WorkspaceImageName;
         _profile.WorkspaceImageIndex = source.WorkspaceImageIndex;
@@ -1426,6 +1577,21 @@ public partial class MainWindow : Window
             DarkModeBox.IsChecked = _profile.DarkMode;
             LimitDiagnosticsBox.IsChecked = _profile.LimitDiagnostics;
             DisableConsumerFeaturesBox.IsChecked = _profile.DisableConsumerFeatures;
+
+            var setup = _profile.SetupOptions ?? new WindowsSetupOptions();
+            SetupUiLanguageBox.Text = setup.UiLanguage;
+            SetupInputLocaleBox.Text = setup.InputLocale;
+            SetupSystemLocaleBox.Text = setup.SystemLocale;
+            SetupUserLocaleBox.Text = setup.UserLocale;
+            SetupTimeZoneBox.Text = setup.TimeZone;
+            SetupComputerNameBox.Text = setup.ComputerName;
+            HideEulaPageBox.IsChecked = setup.HideEulaPage;
+            HideWirelessSetupBox.IsChecked = setup.HideWirelessSetupInOobe;
+            IncludeAnswerFileBox.IsChecked = _profile.IncludeAnswerFile;
+            SplitInstallImageBox.IsChecked = _profile.SplitInstallImageOutput;
+            SplitImageSizeTextBox.Text = _profile.SplitImageFileSizeMb.ToString(
+                System.Globalization.CultureInfo.InvariantCulture);
+
             InstallerPackagesGrid.ItemsSource = _profile.InstallerPackages;
         }
         finally
@@ -1454,7 +1620,7 @@ public partial class MainWindow : Window
     private void About_Click(object sender, RoutedEventArgs e)
     {
         MessageBox.Show(this,
-            "WinForge 0.6.0\n\nИнструмент для подготовки собственных образов Windows.\n\nПоддерживаются WIM/ESD, рекурсивная интеграция INF-драйверов, анализ Appx-зависимостей и безопасное снятие provisioning, управление optional features, обои, шрифты, офлайн-настройки реестра, автоматическая установка EXE/MSI через $OEM$, сравнение профилей и проверка готового ISO через read-only mount и DISM, а также запуск ISO в изолированной Hyper-V VM с ручным отчётом.",
+            "WinForge 0.7.0\n\nИнструмент для подготовки собственных образов Windows.\n\nПоддерживаются WIM/ESD, рекурсивная интеграция INF-драйверов, анализ Appx-зависимостей и безопасное снятие provisioning, управление optional features, обои, шрифты, офлайн-настройки реестра, автоматическая установка EXE/MSI через $OEM$, сравнение профилей и проверка готового ISO через read-only mount и DISM, запуск ISO в изолированной Hyper-V VM, per-user Appx cleanup, split-WIM и генерация Autounattend.xml.",
             "О WinForge", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
@@ -1494,5 +1660,9 @@ public sealed class ProjectProfile
     public bool LimitDiagnostics { get; set; }
     public bool RemoveOneDrive { get; set; }
     public bool DisableConsumerFeatures { get; set; }
+    public WindowsSetupOptions SetupOptions { get; set; } = new();
+    public bool IncludeAnswerFile { get; set; }
+    public bool SplitInstallImageOutput { get; set; }
+    public int SplitImageFileSizeMb { get; set; } = 3800;
     public DateTime LastSavedUtc { get; set; } = DateTime.UtcNow;
 }

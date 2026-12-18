@@ -13,5 +13,8 @@
     <Compile Include="../../src/WinForge/Services/WindowsOptionalFeatureParser.cs" Link="Services/WindowsOptionalFeatureParser.cs" />
     <Compile Include="../../src/WinForge/Models/HyperVTestPlan.cs" Link="Models/HyperVTestPlan.cs" />
     <Compile Include="../../src/WinForge/Services/HyperVTestPlanner.cs" Link="Services/HyperVTestPlanner.cs" />
+    <Compile Include="../../src/WinForge/Models/WindowsSetupOptions.cs" Link="Models/WindowsSetupOptions.cs" />
+    <Compile Include="../../src/WinForge/Services/WindowsSetupAnswerFileService.cs" Link="Services/WindowsSetupAnswerFileService.cs" />
+    <Compile Include="../../src/WinForge/Services/SplitImageSetInspector.cs" Link="Services/SplitImageSetInspector.cs" />
   </ItemGroup>
 </Project>
