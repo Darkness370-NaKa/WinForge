@@ -80,7 +80,18 @@ public partial class MainWindow : Window
             "dark" => "☾",
             _ => "◐"
         };
-        ThemeToggleButton.ToolTip = $"{App.GetThemeLabel()} — нажмите, чтобы изменить";
+        ThemeToggleButton.ToolTip = $"{App.GetThemeLabel()} — откройте «Внешний вид», чтобы выбрать режим";
+
+        ThemeCurrentText.Text = $"Сейчас: {App.GetThemeLabel()}";
+        UpdateThemeOption(ThemeLightButton, App.ThemePreference == "light");
+        UpdateThemeOption(ThemeDarkButton, App.ThemePreference == "dark");
+        UpdateThemeOption(ThemeSystemButton, App.ThemePreference == "system");
+    }
+
+    private void UpdateThemeOption(Button button, bool selected)
+    {
+        button.Content = selected ? "✓ Используется" : "Выбрать";
+        button.Style = (Style)FindResource(selected ? "PrimaryButton" : "SecondaryButton");
     }
 
     private void MainWindow_Loaded(object sender, RoutedEventArgs e)
@@ -179,6 +190,7 @@ public partial class MainWindow : Window
         TweaksPage.Visibility = Visibility.Collapsed;
         AppsPage.Visibility = Visibility.Collapsed;
         BuildPage.Visibility = Visibility.Collapsed;
+        AppearancePage.Visibility = Visibility.Collapsed;
 
         switch (page)
         {
@@ -187,13 +199,14 @@ public partial class MainWindow : Window
             case "tweaks": TweaksPage.Visibility = Visibility.Visible; break;
             case "apps": AppsPage.Visibility = Visibility.Visible; break;
             case "build": BuildPage.Visibility = Visibility.Visible; break;
+            case "appearance": AppearancePage.Visibility = Visibility.Visible; break;
             default: DashboardPage.Visibility = Visibility.Visible; break;
         }
 
         HeaderTitle.Text = title;
         HeaderSubtitle.Text = subtitle;
 
-        foreach (var button in new[] { NavDashboard, NavIso, NavPersonalization, NavTweaks, NavApps, NavBuild })
+        foreach (var button in new[] { NavDashboard, NavIso, NavPersonalization, NavTweaks, NavApps, NavBuild, NavAppearance })
         {
             button.Background = System.Windows.Media.Brushes.Transparent;
             button.Foreground = (System.Windows.Media.Brush)FindResource("MutedBrush");
@@ -220,6 +233,21 @@ public partial class MainWindow : Window
 
     private void NavBuild_Click(object sender, RoutedEventArgs e) =>
         ShowPage("build", "Сборка ISO", "Создание финального установочного образа", NavBuild);
+
+    private void NavAppearance_Click(object sender, RoutedEventArgs e) =>
+        ShowPage("appearance", "Внешний вид", "Настройки оформления самого приложения WinForge", NavAppearance);
+
+    private void ThemeLight_Click(object sender, RoutedEventArgs e) => SetAppearanceTheme("light");
+
+    private void ThemeDark_Click(object sender, RoutedEventArgs e) => SetAppearanceTheme("dark");
+
+    private void ThemeSystem_Click(object sender, RoutedEventArgs e) => SetAppearanceTheme("system");
+
+    private void SetAppearanceTheme(string theme)
+    {
+        App.SetThemePreference(theme);
+        UpdateThemeButton();
+    }
 
     private void OpenIso_Click(object sender, RoutedEventArgs e)
     {

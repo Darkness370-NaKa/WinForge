@@ -42,6 +42,7 @@
                     <Button x:Name="NavTweaks" Style="{StaticResource NavButton}" Content="⚙    Системные настройки" Click="NavTweaks_Click"/>
                     <Button x:Name="NavApps" Style="{StaticResource NavButton}" Content="▦    Программы и драйверы" Click="NavApps_Click"/>
                     <Button x:Name="NavBuild" Style="{StaticResource NavButton}" Content="↗    Сборка ISO" Click="NavBuild_Click"/>
+                    <Button x:Name="NavAppearance" Style="{StaticResource NavButton}" Content="◐    Внешний вид" Click="NavAppearance_Click"/>
                 </StackPanel>
 
                 <StackPanel DockPanel.Dock="Bottom">
@@ -578,6 +579,76 @@
                                     <TextBlock Text="Профиль VM: Generation 2 · Secure Boot · 4 ГБ RAM · 2 vCPU · динамический VHDX до 64 ГБ · сетевой адаптер отсутствует. WinForge не удаляет созданные VM и не объявляет установку успешной автоматически: оператор проверяет OOBE и рабочий стол в консоли и сам выставляет результат."
                                                FontSize="10" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" LineHeight="17"/>
                                 </Border>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- Appearance page: application UI preferences, separate from Windows image personalization. -->
+                <ScrollViewer x:Name="AppearancePage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <Border Style="{StaticResource CardStyle}" Margin="0,0,0,16">
+                            <StackPanel>
+                                <TextBlock Text="Внешний вид WinForge" FontSize="20" FontWeight="Bold"/>
+                                <TextBlock Text="Настройте оформление самого приложения. Эти параметры не меняют будущий образ Windows и не связаны с разделом «Персонализация» проекта."
+                                           FontSize="12" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" LineHeight="19" Margin="0,7,0,12"/>
+                                <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="12" Padding="14">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="◐" FontSize="20" Foreground="{DynamicResource ActiveNavForegroundBrush}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                        <StackPanel>
+                                            <TextBlock Text="Текущий режим" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource MutedBrush}"/>
+                                            <TextBlock x:Name="ThemeCurrentText" Text="Сейчас: Системная тема" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,2,0,0"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+
+                        <Grid Margin="0,0,0,16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="12"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="12"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+
+                            <Border Grid.Column="0" Style="{StaticResource CardStyle}">
+                                <StackPanel>
+                                    <TextBlock Text="☀" FontSize="30" Foreground="{DynamicResource ActiveNavForegroundBrush}"/>
+                                    <TextBlock Text="Светлая" FontSize="17" FontWeight="Bold" Margin="0,10,0,4"/>
+                                    <TextBlock Text="Светлый фон, белые рабочие области и фиолетовые акценты."
+                                               FontSize="11" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" LineHeight="17" MinHeight="54"/>
+                                    <Button x:Name="ThemeLightButton" Style="{StaticResource SecondaryButton}" Content="Выбрать" Click="ThemeLight_Click" HorizontalAlignment="Stretch" Margin="0,14,0,0"/>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Grid.Column="2" Style="{StaticResource CardStyle}">
+                                <StackPanel>
+                                    <TextBlock Text="☾" FontSize="30" Foreground="{DynamicResource ActiveNavForegroundBrush}"/>
+                                    <TextBlock Text="Тёмная" FontSize="17" FontWeight="Bold" Margin="0,10,0,4"/>
+                                    <TextBlock Text="Графитовые поверхности, мягкий контраст и светлый текст."
+                                               FontSize="11" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" LineHeight="17" MinHeight="54"/>
+                                    <Button x:Name="ThemeDarkButton" Style="{StaticResource SecondaryButton}" Content="Выбрать" Click="ThemeDark_Click" HorizontalAlignment="Stretch" Margin="0,14,0,0"/>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Grid.Column="4" Style="{StaticResource CardStyle}">
+                                <StackPanel>
+                                    <TextBlock Text="◐" FontSize="30" Foreground="{DynamicResource ActiveNavForegroundBrush}"/>
+                                    <TextBlock Text="Системная" FontSize="17" FontWeight="Bold" Margin="0,10,0,4"/>
+                                    <TextBlock Text="WinForge автоматически следует светлому или тёмному режиму Windows."
+                                               FontSize="11" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" LineHeight="17" MinHeight="54"/>
+                                    <Button x:Name="ThemeSystemButton" Style="{StaticResource SecondaryButton}" Content="Выбрать" Click="ThemeSystem_Click" HorizontalAlignment="Stretch" Margin="0,14,0,0"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <Border Style="{StaticResource CardStyle}" Margin="0,0,0,16">
+                            <StackPanel>
+                                <TextBlock Text="Как работают настройки" FontSize="16" FontWeight="Bold"/>
+                                <TextBlock Text="Выбранный режим сохраняется в пользовательских настройках Windows и применяется при следующем запуске. Режим «Системная» использует параметр темы приложений Windows и отслеживает его изменение во время работы WinForge."
+                                           FontSize="11" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" LineHeight="18" Margin="0,6,0,0"/>
                             </StackPanel>
                         </Border>
                     </StackPanel>

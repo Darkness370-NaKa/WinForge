@@ -25,16 +25,25 @@ public partial class App : Application
 
     public static void CycleTheme()
     {
-        if (Current is not App app)
-            return;
-
-        ThemePreference = ThemePreference switch
+        var next = ThemePreference switch
         {
             "system" => "dark",
             "dark" => "light",
             _ => "system"
         };
 
+        SetThemePreference(next);
+    }
+
+    public static void SetThemePreference(string preference)
+    {
+        if (preference is not ("light" or "dark" or "system"))
+            throw new ArgumentOutOfRangeException(nameof(preference), "Unknown WinForge theme.");
+
+        if (Current is not App app)
+            return;
+
+        ThemePreference = preference;
         app.SaveThemePreference();
         app.ApplyTheme();
     }
