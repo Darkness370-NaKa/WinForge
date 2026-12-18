@@ -479,7 +479,7 @@
                                            FontSize="12" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,6,0,18"/>
                                 <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="12" Padding="17">
                                     <StackPanel>
-                                        <TextBlock Text="ТРЕБУЕТСЯ WINDOWS ADK" FontSize="10" FontWeight="Bold" Foreground="#4F46E5"/>
+                                        <TextBlock Text="ТРЕБУЕТСЯ WINDOWS ADK" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"/>
                                         <TextBlock Text="Для создания ISO используется oscdimg.exe из Windows ADK (Deployment Tools). При сборке можно добавить программы через $OEM$ и SetupComplete.cmd. Само обслуживание WIM выполняется встроенным DISM Windows."
                                                    FontSize="12" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap" LineHeight="19" Margin="0,9,0,0"/>
                                     </StackPanel>

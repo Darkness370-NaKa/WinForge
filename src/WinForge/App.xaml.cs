@@ -132,7 +132,7 @@ public partial class App : Application
         base.OnExit(e);
     }
 
-    private sealed class UiSettings
+    public sealed class UiSettings
     {
         public string Theme { get; set; } = "system";
     }
