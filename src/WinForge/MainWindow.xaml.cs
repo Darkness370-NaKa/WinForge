@@ -526,6 +526,9 @@ public partial class MainWindow : Window
             ApplyTweaksButton.IsEnabled = false;
             RefreshAppxPackagesButton.IsEnabled = false;
             RemoveAppxPackagesButton.IsEnabled = false;
+            RefreshOptionalFeaturesButton.IsEnabled = false;
+            EnableSelectedOptionalFeaturesButton.IsEnabled = false;
+            DisableSelectedOptionalFeaturesButton.IsEnabled = false;
             ValidateBuildButton.IsEnabled = false;
             CommitImageButton.IsEnabled = false;
             DiscardImageButton.IsEnabled = false;
@@ -741,7 +744,7 @@ public partial class MainWindow : Window
         AppxPackagesSummary.Text = _provisionedAppxPackages.Count == 0
             ? "DISM не обнаружил provisioned Appx-пакеты в этом образе."
             : $"Пакетов: {_provisionedAppxPackages.Count}; manifests: {manifests}; связей зависимостей: {links}. Защищённые пакеты отмечены в таблице.";
-        RemoveAppxPackagesButton.IsEnabled = _provisionedAppxPackages.Count > 0;
+        RemoveAppxPackagesButton.IsEnabled = !_busy && _provisionedAppxPackages.Count > 0;
     }
 
     private async void RefreshAppxPackages_Click(object sender, RoutedEventArgs e)
@@ -885,8 +888,8 @@ public partial class MainWindow : Window
         OptionalFeaturesGrid.ItemsSource = null;
         OptionalFeaturesGrid.ItemsSource = _optionalFeatures;
         OptionalFeaturesSummary.Text = $"Найдено компонентов: {_optionalFeatures.Count}; включено: {_optionalFeatures.Count(x => x.IsEnabled)}; отключено: {_optionalFeatures.Count(x => !x.IsEnabled)}.";
-        EnableSelectedOptionalFeaturesButton.IsEnabled = _optionalFeatures.Count > 0;
-        DisableSelectedOptionalFeaturesButton.IsEnabled = _optionalFeatures.Count > 0;
+        EnableSelectedOptionalFeaturesButton.IsEnabled = !_busy && _optionalFeatures.Count > 0;
+        DisableSelectedOptionalFeaturesButton.IsEnabled = !_busy && _optionalFeatures.Count > 0;
         Log($"Список Optional Features загружен: {_optionalFeatures.Count} компонентов.");
     }
 
