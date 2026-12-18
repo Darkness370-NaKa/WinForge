@@ -28,12 +28,12 @@
                         <StackPanel Margin="11,1,0,0" VerticalAlignment="Center">
                             <TextBlock Text="WinForge" FontSize="19" FontWeight="Bold" Foreground="{DynamicResource TextBrush}"/>
                             <TextBlock Text="WINDOWS WORKSPACE" FontSize="9" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource MutedBrush}" CharacterSpacing="90"/>
+                                       Foreground="{DynamicResource MutedBrush}"/>
                         </StackPanel>
                     </StackPanel>
 
                     <TextBlock Text="РАБОЧЕЕ ПРОСТРАНСТВО" FontSize="9" FontWeight="Bold"
-                               Foreground="{DynamicResource MutedBrush}" Margin="7,0,0,9" CharacterSpacing="100"/>
+                               Foreground="{DynamicResource MutedBrush}" Margin="7,0,0,9"/>
                     <Button x:Name="NavDashboard" Style="{StaticResource NavButton}" Background="{DynamicResource AccentSoftBrush}"
                             Foreground="#4F46E5" Content="⌂    Обзор" Click="NavDashboard_Click"/>
                     <Button x:Name="NavIso" Style="{StaticResource NavButton}" Content="▧    ISO и образы" Click="NavIso_Click"/>
@@ -46,7 +46,7 @@
                 <StackPanel DockPanel.Dock="Bottom">
                     <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="13" Padding="13" Margin="0,12,0,12">
                         <StackPanel>
-                            <TextBlock Text="ПЕРВАЯ ВЕРСИЯ" FontSize="9" FontWeight="Bold" Foreground="#4F46E5" CharacterSpacing="90"/>
+                            <TextBlock Text="ПЕРВАЯ ВЕРСИЯ" FontSize="9" FontWeight="Bold" Foreground="#4F46E5"/>
                             <TextBlock Text="Рабочее пространство проекта готово к наполнению." TextWrapping="Wrap"
                                        FontSize="11" Foreground="{DynamicResource TextBrush}" Margin="0,7,0,0" LineHeight="17"/>
                         </StackPanel>
@@ -98,7 +98,7 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel VerticalAlignment="Center">
                                     <TextBlock Text="ВАША СБОРКА. ВАШИ ПРАВИЛА." Foreground="#C9CCFF" FontSize="10"
-                                               FontWeight="Bold" CharacterSpacing="110"/>
+                                               FontWeight="Bold"/>
                                     <TextBlock Text="Создайте свою&#10;версию Windows." Foreground="White" FontSize="31"
                                                FontWeight="Bold" LineHeight="37" Margin="0,12,0,9"/>
                                     <TextBlock Text="Начните с оригинального ISO, добавьте оформление и подготовьте профиль будущей сборки."
@@ -133,21 +133,21 @@
                             </Grid.ColumnDefinitions>
                             <Border Style="{StaticResource CardStyle}">
                                 <StackPanel>
-                                    <TextBlock Text="ИСХОДНЫЙ ОБРАЗ" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource MutedBrush}" CharacterSpacing="75"/>
+                                    <TextBlock Text="ИСХОДНЫЙ ОБРАЗ" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource MutedBrush}"/>
                                     <TextBlock x:Name="DashboardIsoStatus" Text="Не выбран" FontSize="19" FontWeight="Bold" Margin="0,12,0,5"/>
                                     <TextBlock Text="ISO Windows" FontSize="11" Foreground="{DynamicResource MutedBrush}"/>
                                 </StackPanel>
                             </Border>
                             <Border Grid.Column="2" Style="{StaticResource CardStyle}">
                                 <StackPanel>
-                                    <TextBlock Text="ОФОРМЛЕНИЕ" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource MutedBrush}" CharacterSpacing="75"/>
+                                    <TextBlock Text="ОФОРМЛЕНИЕ" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource MutedBrush}"/>
                                     <TextBlock x:Name="DashboardAssetsCount" Text="0 файлов" FontSize="19" FontWeight="Bold" Margin="0,12,0,5"/>
                                     <TextBlock Text="Обои и шрифты" FontSize="11" Foreground="{DynamicResource MutedBrush}"/>
                                 </StackPanel>
                             </Border>
                             <Border Grid.Column="4" Style="{StaticResource CardStyle}">
                                 <StackPanel>
-                                    <TextBlock Text="ПАРАМЕТРЫ" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource MutedBrush}" CharacterSpacing="75"/>
+                                    <TextBlock Text="ПАРАМЕТРЫ" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource MutedBrush}"/>
                                     <TextBlock x:Name="DashboardTweaksCount" Text="0 включено" FontSize="19" FontWeight="Bold" Margin="0,12,0,5"/>
                                     <TextBlock Text="Настройки профиля" FontSize="11" Foreground="{DynamicResource MutedBrush}"/>
                                 </StackPanel>
@@ -185,7 +185,7 @@
                                 <Border Background="{DynamicResource AppBackground}" BorderBrush="{DynamicResource BorderBrush}"
                                         BorderThickness="1" CornerRadius="12" Padding="16">
                                     <StackPanel>
-                                        <TextBlock Text="ТЕКУЩИЙ ISO" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource MutedBrush}" CharacterSpacing="90"/>
+                                        <TextBlock Text="ТЕКУЩИЙ ISO" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource MutedBrush}"/>
                                         <TextBlock x:Name="IsoPathText" Text="Файл ещё не выбран" FontSize="13" TextWrapping="Wrap"
                                                    Margin="0,8,0,4" FontWeight="SemiBold"/>
                                         <TextBlock x:Name="IsoInfoText" Text="Поддерживается выбор ISO-файлов Windows."
@@ -304,7 +304,7 @@
                                 <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="12" Padding="17">
                                     <StackPanel>
                                         <TextBlock Text="ДВИЖОК СБОРКИ — СЛЕДУЮЩИЙ ЭТАП" FontSize="10" FontWeight="Bold"
-                                                   Foreground="#4F46E5" CharacterSpacing="80"/>
+                                                   Foreground="#4F46E5"/>
                                         <TextBlock Text="Профиль проекта уже можно сохранять. Интеграция DISM, применение параметров к копии образа и создание ISO будут добавлены после проверки основы приложения."
                                                    FontSize="12" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap" LineHeight="19" Margin="0,9,0,0"/>
                                     </StackPanel>
