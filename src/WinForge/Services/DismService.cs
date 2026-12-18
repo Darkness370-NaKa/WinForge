@@ -199,6 +199,83 @@ public sealed class DismService(CommandRunner runner)
             .ToList();
     }
 
+    public async Task<IReadOnlyList<WindowsOptionalFeature>> GetOptionalFeaturesAsync(
+        string mountDirectory,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureAdministrator();
+        if (!Directory.Exists(mountDirectory))
+            throw new DirectoryNotFoundException($"Папка смонтированного образа не найдена: {mountDirectory}");
+
+        var result = await runner.RunAsync(DismPath,
+            ["/English", $"/Image:{mountDirectory}", "/Get-Features"],
+            cancellationToken: cancellationToken);
+        result.EnsureSuccess("Получение списка дополнительных компонентов Windows");
+
+        return ParseOptionalFeatures(result.StandardOutput);
+    }
+
+    public async Task SetOptionalFeatureAsync(
+        string mountDirectory,
+        string featureName,
+        bool enable,
+        Action<string>? log = null,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureAdministrator();
+        if (!Directory.Exists(mountDirectory))
+            throw new DirectoryNotFoundException($"Папка смонтированного образа не найдена: {mountDirectory}");
+        if (string.IsNullOrWhiteSpace(featureName) ||
+            !Regex.IsMatch(featureName, @"^[A-Za-z0-9._-]+$"))
+            throw new ArgumentException("Некорректное имя компонента Windows.", nameof(featureName));
+
+        var arguments = new List<string>
+        {
+            "/English",
+            $"/Image:{mountDirectory}",
+            enable ? "/Enable-Feature" : "/Disable-Feature",
+            $"/FeatureName:{featureName}",
+            "/NoRestart"
+        };
+        if (enable)
+            arguments.Add("/All");
+
+        log?.Invoke(enable
+            ? $"Включение компонента Windows: {featureName}"
+            : $"Отключение компонента Windows: {featureName}");
+
+        var result = await runner.RunAsync(DismPath, arguments, cancellationToken: cancellationToken);
+        result.EnsureSuccess($"{(enable ? "Включение" : "Отключение")} компонента {featureName}");
+    }
+
+    public static IReadOnlyList<WindowsOptionalFeature> ParseOptionalFeatures(string output)
+    {
+        var matches = Regex.Matches(output, @"(?im)^\s*Feature Name\s*:\s*(.+?)\s*$");
+        var features = new List<WindowsOptionalFeature>();
+
+        for (var i = 0; i < matches.Count; i++)
+        {
+            var start = matches[i].Index;
+            var end = i + 1 < matches.Count ? matches[i + 1].Index : output.Length;
+            var block = output[start..end];
+            var name = matches[i].Groups[1].Value.Trim();
+            if (string.IsNullOrWhiteSpace(name))
+                continue;
+
+            features.Add(new WindowsOptionalFeature
+            {
+                Name = name,
+                State = ReadField(block, "State") ?? "Unknown"
+            });
+        }
+
+        return features
+            .GroupBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(x => x.First())
+            .OrderBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
     public async Task UnmountImageAsync(
         string mountDirectory,
         bool commit,
