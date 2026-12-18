@@ -568,6 +568,13 @@ public partial class MainWindow : Window
 
     private async void OpenProject_Click(object sender, RoutedEventArgs e)
     {
+        if (_workspace?.IsMounted == true)
+        {
+            MessageBox.Show(this, "Сначала сохраните или отмените текущее монтирование WIM, затем открывайте другой проект.",
+                "WIM ещё смонтирован", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
         var dialog = new OpenFileDialog
         {
             Title = "Открыть профиль WinForge",
