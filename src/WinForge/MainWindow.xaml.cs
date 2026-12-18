@@ -1950,7 +1950,7 @@ public partial class MainWindow : Window
     private void About_Click(object sender, RoutedEventArgs e)
     {
         MessageBox.Show(this,
-            "WinForge 0.9.0\n\nИнструмент для подготовки собственных образов Windows.\n\nПоддерживаются WIM/ESD, рекурсивная интеграция INF-драйверов, анализ Appx-зависимостей и безопасное снятие provisioning, управление optional features, обои, шрифты, офлайн-настройки реестра, автоматическая установка EXE/MSI через $OEM$, сравнение профилей и проверка готового ISO через read-only mount и DISM, запуск ISO в изолированной Hyper-V VM, per-user Appx cleanup, split-WIM и генерация Autounattend.xml.",
+            $"WinForge {GitHubUpdateService.CurrentBuild.DisplayBuild}\n\nИнструмент для подготовки собственных образов Windows.\n\nПоддерживаются WIM/ESD, рекурсивная интеграция INF-драйверов, анализ Appx-зависимостей и безопасное снятие provisioning, управление optional features, обои, шрифты, офлайн-настройки реестра, автоматическая установка EXE/MSI через $OEM$, сравнение профилей и проверка готового ISO через read-only mount и DISM, запуск ISO в изолированной Hyper-V VM, per-user Appx cleanup, split-WIM и генерация Autounattend.xml.",
             "О WinForge", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
