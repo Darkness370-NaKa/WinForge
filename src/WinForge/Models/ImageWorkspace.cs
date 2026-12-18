@@ -1,3 +1,4 @@
+using System.IO;
 namespace WinForge.Models;
 
 public sealed class ImageWorkspace
