@@ -73,7 +73,7 @@ public sealed class ImageWorkspaceService(IsoService isoService, DismService dis
             {
                 try
                 {
-                    await isoService.DismountIsoAsync(sourceIso, cancellationToken);
+                    await isoService.DismountIsoAsync(sourceIso, CancellationToken.None);
                     log?.Invoke("Исходный ISO отключён.");
                 }
                 catch (Exception ex)
