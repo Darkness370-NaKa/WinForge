@@ -76,7 +76,7 @@
   <main>
     <section class="hero wrap">
       <div>
-        <div class="eyebrow"><span class="dot"></span> ПРЕДВАРИТЕЛЬНАЯ ВЕРСИЯ <span id="version">0.4.0</span></div>
+        <div class="eyebrow"><span class="dot"></span> ПРЕДВАРИТЕЛЬНАЯ ВЕРСИЯ <span id="version">0.5.0</span></div>
         <h1>Соберите Windows<br><span>по-своему.</span></h1>
         <p class="lead">WinForge — рабочая среда для подготовки собственных образов Windows. Читайте редакции WIM/ESD, монтируйте образ через DISM, интегрируйте INF-файлы или каталоги драйверов, управляйте provisioned Appx, добавляйте обои, шрифты и системные настройки, сравнивайте профили и проверяйте ISO перед сборкой.</p>
         <div class="actions">
@@ -107,14 +107,15 @@
       <div class="features">
         <article class="feature"><div class="feature-icon">▧</div><h3>ISO и образы</h3><p>Чтение редакций WIM/ESD, создание рабочей копии ISO, монтирование и сохранение WIM через DISM.</p></article>
         <article class="feature"><div class="feature-icon">✧</div><h3>Персонализация</h3><p>Копирование обоев и шрифтов в образ, назначение фона профилю Default, а также регистрация TTF/OTF в офлайн-реестре.</p></article>
-        <article class="feature"><div class="feature-icon">⚙</div><h3>Системные настройки</h3><p>Применяйте настройки Проводника, тёмный режим, политику диагностики и потребительские рекомендации к офлайн-реестру.</p></article>
-        <article class="feature"><div class="feature-icon">▦</div><h3>Программы и драйверы</h3><p>Добавляйте INF-файлы или каталоги драйверов в WIM, управляйте встроенными Appx-пакетами, а EXE/MSI интегрируйте через $OEM$ и SetupComplete.cmd.</p></article>
+        <article class="feature"><div class="feature-icon">⚙</div><h3>Системные настройки</h3><p>Настройки Проводника, тёмный режим, диагностика, рекомендации Windows, а также включение и отключение Optional Features через DISM.</p></article>
+        <article class="feature"><div class="feature-icon">▦</div><h3>Программы и драйверы</h3><p>Добавляйте INF-файлы или каталоги драйверов. Анализируйте Appx-зависимости; framework, resource и системные пакеты защищены от случайного снятия provisioning.</p></article>
+        <article class="feature"><div class="feature-icon">⚙</div><h3>Компоненты Windows</h3><p>Просматривайте Optional Features offline-образа и явно включайте или отключайте отмеченные компоненты через DISM.</p></article>
         <article class="feature"><div class="feature-icon">✓</div><h3>Профили и сравнение</h3><p>Сохраняйте профиль, открывайте его позже и сравнивайте две конфигурации по драйверам, приложениям и настройкам.</p></article>
-        <article class="feature"><div class="feature-icon">⌕</div><h3>Проверка ISO</h3><p>Проверяйте WIM, установочную структуру, BIOS/UEFI-файлы, ADK, пути установщиков и конфликты SetupComplete до сборки.</p></article>
+        <article class="feature"><div class="feature-icon">⌕</div><h3>Проверка ISO</h3><p>Проверяйте структуру ISO, BIOS/UEFI-файлы и чтение WIM через DISM. После проверки считается SHA-256.</p></article>
         <article class="feature"><div class="feature-icon">↗</div><h3>Portable EXE</h3><p>Скачивайте автономную Windows x64-сборку приложения из GitHub Releases. Каждый push в main обновляет preview-релиз.</p></article>
       </div>
     </section>
-    <div class="notice wrap"><span>ⓘ</span><div><strong>Текущий этап разработки.</strong> Версия 0.4.0 включает управление provisioned Appx, рекурсивную интеграцию папок драйверов, сравнение профилей и предсборочную проверку BIOS/UEFI ISO. Снятие Appx provisioning действует для новых профилей; уже существующие профили не очищаются. Defender и Firewall не отключаются автоматически.</div></div>
+    <div class="notice wrap"><span>ⓘ</span><div><strong>Текущий этап разработки.</strong> Версия 0.5.0 добавляет граф зависимостей Appx, защиту framework/resource/system-пакетов, управление Optional Features и автоматическую проверку готового ISO с чтением WIM через DISM. Снятие Appx provisioning не удаляет приложение из уже зарегистрированных пользовательских профилей. Проверка ISO не заменяет boot-тест в виртуальной машине.</div></div>
   </main>
   <footer class="wrap"><span>© 2026 WinForge Project · Open development</span><span>Windows 10/11 · x64 · Portable</span></footer>
   <script>
