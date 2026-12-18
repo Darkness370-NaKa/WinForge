@@ -20,9 +20,12 @@ public partial class MainWindow : Window
     private readonly OfflineRegistryService _offlineRegistryService;
     private readonly PostInstallService _postInstallService = new();
     private readonly BuildPreflightService _buildPreflightService = new();
+    private readonly AppxDependencyAnalyzer _appxDependencyAnalyzer = new();
+    private readonly IsoVerificationService _isoVerificationService;
     private readonly JsonSerializerOptions _jsonOptions = new() { WriteIndented = true };
 
     private List<ProvisionedAppxPackage> _provisionedAppxPackages = [];
+    private List<WindowsOptionalFeature> _optionalFeatures = [];
 
     private string? _projectFilePath;
     private string? _sourceInstallImagePath;
@@ -41,6 +44,7 @@ public partial class MainWindow : Window
         _customizationService = new ImageCustomizationService(_dismService, _commandRunner);
         _isoBuilderService = new IsoBuilderService(_commandRunner);
         _offlineRegistryService = new OfflineRegistryService(_commandRunner);
+        _isoVerificationService = new IsoVerificationService(_commandRunner);
 
         InstallerPackagesGrid.ItemsSource = _profile.InstallerPackages;
         RefreshUi();
@@ -685,6 +689,26 @@ public partial class MainWindow : Window
         SaveIfProjectHasPath();
     }
 
+    private async Task LoadAppxPackagesAsync()
+    {
+        if (_workspace?.IsMounted != true)
+            throw new InvalidOperationException("Сначала смонтируйте WIM.");
+
+        var provisioned = await _dismService.GetProvisionedAppxPackagesAsync(_workspace.MountPath);
+        _provisionedAppxPackages = _appxDependencyAnalyzer
+            .Analyze(_workspace.MountPath, provisioned, Log)
+            .ToList();
+
+        ProvisionedAppxGrid.ItemsSource = null;
+        ProvisionedAppxGrid.ItemsSource = _provisionedAppxPackages;
+        var manifests = _provisionedAppxPackages.Count(x => x.ManifestFound);
+        var links = _provisionedAppxPackages.Sum(x => x.RequiredBy.Count);
+        AppxPackagesSummary.Text = _provisionedAppxPackages.Count == 0
+            ? "DISM не обнаружил provisioned Appx-пакеты в этом образе."
+            : $"Пакетов: {_provisionedAppxPackages.Count}; manifests: {manifests}; связей зависимостей: {links}. Защищённые пакеты отмечены в таблице.";
+        RemoveAppxPackagesButton.IsEnabled = _provisionedAppxPackages.Count > 0;
+    }
+
     private async void RefreshAppxPackages_Click(object sender, RoutedEventArgs e)
     {
         if (_workspace?.IsMounted != true)
@@ -694,18 +718,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        await RunBusyAsync(async () =>
-        {
-            var packages = await _dismService.GetProvisionedAppxPackagesAsync(_workspace.MountPath);
-            _provisionedAppxPackages = packages.ToList();
-            ProvisionedAppxGrid.ItemsSource = null;
-            ProvisionedAppxGrid.ItemsSource = _provisionedAppxPackages;
-            AppxPackagesSummary.Text = _provisionedAppxPackages.Count == 0
-                ? "DISM не обнаружил provisioned Appx-пакеты в этом образе."
-                : $"Найдено пакетов: {_provisionedAppxPackages.Count}. Ни один не отмечен автоматически.";
-            RemoveAppxPackagesButton.IsEnabled = _provisionedAppxPackages.Count > 0;
-            Log($"Сканирование Appx завершено. Найдено пакетов: {_provisionedAppxPackages.Count}.");
-        });
+        await RunBusyAsync(LoadAppxPackagesAsync);
     }
 
     private async void RemoveSelectedAppxPackages_Click(object sender, RoutedEventArgs e)
@@ -720,25 +733,56 @@ public partial class MainWindow : Window
         var selected = _provisionedAppxPackages.Where(x => x.IsSelected).ToList();
         if (selected.Count == 0)
         {
-            MessageBox.Show(this, "Отметьте пакеты, которые хотите удалить из офлайн-образа.",
+            MessageBox.Show(this, "Отметьте пакеты, для которых хотите снять предустановку.",
                 "Нет выбранных пакетов", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
-        var names = string.Join(Environment.NewLine, selected.Take(12).Select(x => x.FriendlyName));
-        if (selected.Count > 12)
-            names += $"{Environment.NewLine}… и ещё {selected.Count - 12}";
+        var selectedNames = selected.Select(x => x.PackageName)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var blockers = new List<string>();
+        foreach (var package in selected)
+        {
+            if (package.IsProtected)
+                blockers.Add($"{package.PackageName}: {package.RemovalAssessment}");
+
+            var remainingDependents = package.RequiredBy
+                .Where(name => !selectedNames.Contains(name))
+                .ToList();
+            if (remainingDependents.Count > 0)
+                blockers.Add($"{package.PackageName}: используется неотмеченными пакетами — {string.Join(", ", remainingDependents)}");
+        }
+
+        if (blockers.Count > 0)
+        {
+            MessageBox.Show(this,
+                "WinForge заблокировал операцию, чтобы не удалить системные/framework/resource-компоненты или зависимости оставшихся приложений:\n\n"
+                + string.Join(Environment.NewLine, blockers.Take(15)),
+                "Обнаружены зависимости", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        var order = OrderAppxPackagesForRemoval(selected);
+        var unknownCount = selected.Count(x => !x.ManifestFound);
+        var names = string.Join(Environment.NewLine, order.Take(12).Select(x =>
+            $"{x.PackageKind}: {x.FriendlyName}"));
+        if (order.Count > 12)
+            names += $"{Environment.NewLine}… и ещё {order.Count - 12}";
+
+        var extraWarning = unknownCount > 0
+            ? $"{Environment.NewLine}{Environment.NewLine}Внимание: для {unknownCount} пакета(ов) не удалось прочитать manifest. Зависимости могут быть определены не полностью."
+            : "";
 
         var answer = MessageBox.Show(this,
-            $"Снять предустановку для {selected.Count} отмеченных Appx-пакетов в смонтированном WIM?\n\n{names}\n\nПакеты не будут автоматически регистрироваться для новых профилей. Уже существующие профили, в которых приложение зарегистрировано, сохранят его; WinForge пока не выполняет отдельное удаление из каждого такого профиля. Операция может повлиять на Store, зависимости UWP и функции образа. Framework/resource-пакеты трогайте только при полном понимании последствий.",
-            "Подтвердите удаление Appx", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            $"Снять provisioning для {order.Count} Appx-пакетов? Порядок рассчитан так, чтобы сначала обрабатывать приложения, зависящие от других пакетов.\n\n{names}{extraWarning}\n\nОперация касается только provisioning образа: пакеты, зарегистрированные в уже существующих профилях, могут остаться там. Сохраните WIM после операции.",
+            "Подтвердите снятие Appx provisioning", MessageBoxButton.YesNo, MessageBoxImage.Warning);
         if (answer != MessageBoxResult.Yes) return;
 
         await RunBusyAsync(async () =>
         {
             var succeeded = 0;
             var failed = new List<string>();
-            foreach (var package in selected)
+            foreach (var package in order)
             {
                 try
                 {
@@ -746,26 +790,175 @@ public partial class MainWindow : Window
                         _workspace.MountPath, package.PackageName, Log);
                     if (!_profile.RemovedAppxPackages.Contains(package.PackageName, StringComparer.OrdinalIgnoreCase))
                         _profile.RemovedAppxPackages.Add(package.PackageName);
-                    _provisionedAppxPackages.Remove(package);
                     succeeded++;
                 }
                 catch (Exception ex)
                 {
                     failed.Add($"{package.FriendlyName}: {ex.Message}");
-                    Log($"Не удалось удалить {package.PackageName}: {ex.Message}");
+                    Log($"Не удалось снять provisioning {package.PackageName}: {ex.Message}");
                 }
             }
 
-            ProvisionedAppxGrid.ItemsSource = null;
-            ProvisionedAppxGrid.ItemsSource = _provisionedAppxPackages;
-            AppxPackagesSummary.Text = $"Удалено: {succeeded}; ошибок: {failed.Count}. Сохраните WIM, чтобы зафиксировать изменения.";
-            RemoveAppxPackagesButton.IsEnabled = _provisionedAppxPackages.Count > 0;
+            await LoadAppxPackagesAsync();
+            AppxPackagesSummary.Text =
+                $"Снято provisioning: {succeeded}; ошибок: {failed.Count}. Сохраните WIM, чтобы зафиксировать изменения.";
             SaveIfProjectHasPath();
-            Log($"Операция Appx завершена. Удалено: {succeeded}; ошибок: {failed.Count}.");
+            Log($"Операция Appx завершена. Успешно: {succeeded}; ошибок: {failed.Count}.");
 
             if (failed.Count > 0)
                 MessageBox.Show(this, string.Join(Environment.NewLine, failed.Take(8)),
-                    $"Ошибки удаления ({failed.Count})", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    $"Ошибки снятия provisioning ({failed.Count})", MessageBoxButton.OK, MessageBoxImage.Warning);
+        });
+    }
+
+    private static IReadOnlyList<ProvisionedAppxPackage> OrderAppxPackagesForRemoval(
+        IReadOnlyList<ProvisionedAppxPackage> selected)
+    {
+        var selectedByName = selected.ToDictionary(x => x.PackageName, StringComparer.OrdinalIgnoreCase);
+        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var visiting = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var ordered = new List<ProvisionedAppxPackage>();
+
+        void Visit(ProvisionedAppxPackage package)
+        {
+            if (visited.Contains(package.PackageName) || !visiting.Add(package.PackageName))
+                return;
+
+            foreach (var dependentName in package.RequiredBy)
+            {
+                if (selectedByName.TryGetValue(dependentName, out var dependent))
+                    Visit(dependent);
+            }
+
+            visiting.Remove(package.PackageName);
+            if (visited.Add(package.PackageName))
+                ordered.Add(package);
+        }
+
+        foreach (var package in selected)
+            Visit(package);
+
+        return ordered;
+    }
+
+    private async Task LoadOptionalFeaturesAsync()
+    {
+        if (_workspace?.IsMounted != true)
+            throw new InvalidOperationException("Сначала смонтируйте WIM.");
+
+        _optionalFeatures = (await _dismService.GetOptionalFeaturesAsync(_workspace.MountPath)).ToList();
+        OptionalFeaturesGrid.ItemsSource = null;
+        OptionalFeaturesGrid.ItemsSource = _optionalFeatures;
+        OptionalFeaturesSummary.Text = $"Найдено компонентов: {_optionalFeatures.Count}; включено: {_optionalFeatures.Count(x => x.IsEnabled)}; отключено: {_optionalFeatures.Count(x => !x.IsEnabled)}.";
+        EnableSelectedOptionalFeaturesButton.IsEnabled = _optionalFeatures.Count > 0;
+        DisableSelectedOptionalFeaturesButton.IsEnabled = _optionalFeatures.Count > 0;
+        Log($"Список Optional Features загружен: {_optionalFeatures.Count} компонентов.");
+    }
+
+    private async void RefreshOptionalFeatures_Click(object sender, RoutedEventArgs e)
+    {
+        if (_workspace?.IsMounted != true)
+        {
+            MessageBox.Show(this, "Сначала смонтируйте WIM.", "Нет смонтированного образа",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        await RunBusyAsync(LoadOptionalFeaturesAsync);
+    }
+
+    private async void EnableSelectedOptionalFeatures_Click(object sender, RoutedEventArgs e) =>
+        await ChangeSelectedOptionalFeaturesAsync(enable: true);
+
+    private async void DisableSelectedOptionalFeatures_Click(object sender, RoutedEventArgs e) =>
+        await ChangeSelectedOptionalFeaturesAsync(enable: false);
+
+    private async Task ChangeSelectedOptionalFeaturesAsync(bool enable)
+    {
+        if (_workspace?.IsMounted != true)
+        {
+            MessageBox.Show(this, "Сначала смонтируйте WIM.", "Нет смонтированного образа",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var selected = _optionalFeatures.Where(x => x.IsSelected && x.IsEnabled != enable).ToList();
+        if (selected.Count == 0)
+        {
+            MessageBox.Show(this, "Отметьте компоненты, состояние которых нужно изменить.",
+                "Нет выбранных компонентов", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var preview = string.Join(Environment.NewLine, selected.Take(14).Select(x => x.Name));
+        if (selected.Count > 14)
+            preview += $"{Environment.NewLine}… и ещё {selected.Count - 14}";
+
+        var action = enable ? "включить" : "отключить";
+        var warning = enable
+            ? "Для включения DISM также запросит необходимые родительские компоненты (/All)."
+            : "Отключение optional feature может убрать связанную функцию Windows из будущей установки.";
+
+        if (MessageBox.Show(this,
+            $"Подтвердите: {action} {selected.Count} компонентов в offline WIM?\n\n{preview}\n\n{warning}",
+            "Компоненты Windows", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            return;
+
+        await RunBusyAsync(async () =>
+        {
+            var succeeded = 0;
+            var failed = new List<string>();
+            foreach (var feature in selected)
+            {
+                try
+                {
+                    await _dismService.SetOptionalFeatureAsync(
+                        _workspace.MountPath, feature.Name, enable, Log);
+                    feature.State = enable ? "Enabled" : "Disabled";
+                    feature.IsSelected = false;
+
+                    var list = enable ? _profile.EnabledOptionalFeatures : _profile.DisabledOptionalFeatures;
+                    var opposite = enable ? _profile.DisabledOptionalFeatures : _profile.EnabledOptionalFeatures;
+                    if (!list.Contains(feature.Name, StringComparer.OrdinalIgnoreCase))
+                        list.Add(feature.Name);
+                    opposite.RemoveAll(x => x.Equals(feature.Name, StringComparison.OrdinalIgnoreCase));
+                    succeeded++;
+                }
+                catch (Exception ex)
+                {
+                    failed.Add($"{feature.Name}: {ex.Message}");
+                    Log($"Не удалось {action} компонент {feature.Name}: {ex.Message}");
+                }
+            }
+
+            OptionalFeaturesGrid.ItemsSource = null;
+            OptionalFeaturesGrid.ItemsSource = _optionalFeatures;
+            OptionalFeaturesSummary.Text = $"Изменено: {succeeded}; ошибок: {failed.Count}. Сохраните WIM для фиксации.";
+            SaveIfProjectHasPath();
+            Log($"Операция Optional Features завершена. Успешно: {succeeded}; ошибок: {failed.Count}.");
+
+            if (failed.Count > 0)
+                MessageBox.Show(this, string.Join(Environment.NewLine, failed.Take(8)),
+                    $"Ошибки компонентов ({failed.Count})", MessageBoxButton.OK, MessageBoxImage.Warning);
+        });
+    }
+
+    private async void VerifyIso_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Выберите готовый ISO для проверки",
+            Filter = "Образы ISO (*.iso)|*.iso",
+            Multiselect = false
+        };
+        if (dialog.ShowDialog(this) != true) return;
+
+        await RunBusyAsync(async () =>
+        {
+            var summary = await _isoVerificationService.VerifyAsync(dialog.FileName, Log);
+            BuildValidationText.Text = summary;
+            MessageBox.Show(this, summary, "ISO прошёл проверку",
+                MessageBoxButton.OK, MessageBoxImage.Information);
         });
     }
 
