@@ -35,10 +35,9 @@ try {{
     $null = Mount-DiskImage -ImagePath $imagePath -PassThru -Access ReadOnly -ErrorAction Stop
     $mounted = $true
 
-    $disk = Get-DiskImage -ImagePath $imagePath -ErrorAction Stop | Get-Disk
-    $partition = $disk | Get-Partition | Where-Object {{ $_.DriveLetter }} | Select-Object -First 1
-    if ($null -eq $partition) {{ throw 'Windows did not assign a drive letter to the ISO.' }}
-    $root = ""$($partition.DriveLetter):\""
+    $volume = Get-DiskImage -ImagePath $imagePath -ErrorAction Stop | Get-Volume | Where-Object {{ $_.DriveLetter }} | Select-Object -First 1
+    if ($null -eq $volume) {{ throw 'Windows did not assign a drive letter to the ISO.' }}
+    $root = ""$($volume.DriveLetter):\""
 
     $requiredFiles = @(
         'sources\install.wim',
