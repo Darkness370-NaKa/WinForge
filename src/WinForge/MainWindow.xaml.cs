@@ -198,6 +198,9 @@ public partial class MainWindow : Window
 
             _workspace = await _workspaceService.PrepareAndMountAsync(
                 _profile.SourceIso, selected, Log);
+            _provisionedAppxPackages = [];
+            ProvisionedAppxGrid.ItemsSource = null;
+            AppxPackagesSummary.Text = "Выполните сканирование, чтобы прочитать Appx-пакеты этого образа.";
 
             _profile.WorkspacePath = _workspace.RootPath;
             _profile.WorkspaceImageName = _workspace.SelectedImageName;
@@ -484,6 +487,9 @@ public partial class MainWindow : Window
     {
         if (_workspace is null)
         {
+            _provisionedAppxPackages = [];
+            ProvisionedAppxGrid.ItemsSource = null;
+            AppxPackagesSummary.Text = "Сначала смонтируйте WIM и выполните сканирование.";
             ImageWorkspaceStatusText.Text = "Рабочий образ пока не подготовлен.";
             ImageWorkspacePathText.Text = "Папка проекта появится после монтирования.";
             BuildReadinessText.Text = "Выберите ISO, прочитайте редакции, создайте рабочую копию и сохраните WIM.";
@@ -516,6 +522,9 @@ public partial class MainWindow : Window
         }
         else
         {
+            _provisionedAppxPackages = [];
+            ProvisionedAppxGrid.ItemsSource = null;
+            AppxPackagesSummary.Text = "Смонтируйте WIM и выполните сканирование Appx.";
             ImageWorkspaceStatusText.Text = $"WIM готов к сборке: {_workspace.SelectedImageName}";
             BuildReadinessText.Text = "Рабочий WIM сохранён. Установите Windows ADK (Deployment Tools), если oscdimg.exe ещё не установлен, и создайте ISO.";
             ApplyDriversButton.IsEnabled = false;
@@ -961,6 +970,9 @@ public partial class MainWindow : Window
             CopyProfile(loaded);
             _projectFilePath = dialog.FileName;
             _workspace = null;
+            _provisionedAppxPackages = [];
+            ProvisionedAppxGrid.ItemsSource = null;
+            AppxPackagesSummary.Text = "Выполните сканирование, чтобы прочитать Appx-пакеты этого образа.";
 
             if (!string.IsNullOrWhiteSpace(_profile.WorkspacePath) && Directory.Exists(_profile.WorkspacePath))
             {
