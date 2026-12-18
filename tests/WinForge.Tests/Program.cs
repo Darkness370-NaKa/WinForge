@@ -365,6 +365,9 @@ try
     Assert(!sameBuild.IsNewerThan(currentBuild), "identical version and commit must not prompt for an update");
     Assert(currentBuild.DisplayBuild == "0.9.0 (0123456)", "build identity must display the short commit in the UI");
     Assert(BuildIdentity.Parse("0.9.0").DisplayBuild == "0.9.0", "build identity without commit must display the semantic version only");
+    Assert(BuildIdentity.Parse("0.9.0+0123456789abcdef0123456789abcdef01234567").Commit ==
+           "0123456789abcdef0123456789abcdef01234567",
+        "build identity must retain the explicitly embedded GitHub commit SHA");
     Assert(!previousVersion.IsNewerThan(currentBuild), "an older semantic version must not replace a newer build");
     Assert(BuildIdentity.Parse("invalid-version", new Version(0, 9, 0)).Version == new Version(0, 9, 0),
         "invalid informational versions must safely fall back to assembly version");

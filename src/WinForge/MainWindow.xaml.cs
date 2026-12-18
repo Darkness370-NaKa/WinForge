@@ -47,7 +47,11 @@ public partial class MainWindow : Window
         InitializeComponent();
         Loaded += MainWindow_Loaded;
         UpdateThemeButton();
-        UpdateStatusText.Text = $"Текущая версия: {GitHubUpdateService.CurrentBuild.DisplayBuild}";
+        var build = GitHubUpdateService.CurrentBuild;
+        var buildLabel = build.DisplayBuild;
+        SidebarVersionText.Text = $"ВЕРСИЯ {buildLabel}";
+        FooterVersionText.Text = $"WinForge {buildLabel} • Windows x64";
+        UpdateStatusText.Text = $"Текущая версия: {buildLabel}";
 
         _dismService = new DismService(_commandRunner);
         _isoService = new IsoService(_commandRunner);

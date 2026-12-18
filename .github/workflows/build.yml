@@ -34,7 +34,7 @@ jobs:
         run: dotnet run --project tests/WinForge.Tests/WinForge.Tests.csproj -c Release
 
       - name: Publish self-contained EXE
-        run: dotnet publish src/WinForge/WinForge.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:InformationalVersion=0.9.0+${{ github.sha }} -o publish
+        run: dotnet publish src/WinForge/WinForge.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:IncludeSourceRevisionInInformationalVersion=false -p:InformationalVersion=0.9.0+${{ github.sha }} -o publish
 
       - name: Package portable app
         shell: pwsh
