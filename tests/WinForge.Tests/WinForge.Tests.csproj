@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/WinForge/Models/ProvisionedAppxPackage.cs" Link="Models/ProvisionedAppxPackage.cs" />
+    <Compile Include="../../src/WinForge/Models/WindowsOptionalFeature.cs" Link="Models/WindowsOptionalFeature.cs" />
+    <Compile Include="../../src/WinForge/Services/AppxDependencyAnalyzer.cs" Link="Services/AppxDependencyAnalyzer.cs" />
+    <Compile Include="../../src/WinForge/Services/ProvisionedAppxPackageParser.cs" Link="Services/ProvisionedAppxPackageParser.cs" />
+    <Compile Include="../../src/WinForge/Services/WindowsOptionalFeatureParser.cs" Link="Services/WindowsOptionalFeatureParser.cs" />
+  </ItemGroup>
+</Project>
