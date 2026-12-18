@@ -116,8 +116,25 @@ catch {
         var installerTarget = Path.Combine(oemRoot, "$1", "WinForge", "Installers");
         var scriptsTarget = Path.Combine(oemRoot, "$$", "Setup", "Scripts");
 
+        var markerPath = Path.Combine(installerTarget, ".winforge-managed");
+        if (Directory.Exists(installerTarget))
+        {
+            if (!File.Exists(markerPath) && Directory.EnumerateFileSystemEntries(installerTarget).Any())
+                throw new IOException($"Папка {installerTarget} уже содержит файлы, но не отмечена как созданная WinForge. Существующие данные не будут удалены.");
+
+            if (File.Exists(markerPath))
+            {
+                foreach (var file in Directory.EnumerateFiles(installerTarget, "*", SearchOption.AllDirectories))
+                    File.Delete(file);
+                foreach (var directory in Directory.EnumerateDirectories(installerTarget, "*", SearchOption.AllDirectories)
+                             .OrderByDescending(x => x.Length))
+                    Directory.Delete(directory, recursive: false);
+            }
+        }
+
         Directory.CreateDirectory(installerTarget);
         Directory.CreateDirectory(scriptsTarget);
+        File.WriteAllText(markerPath, "Managed by WinForge. Contents may be regenerated.", new UTF8Encoding(false));
 
         var cmdTarget = Path.Combine(scriptsTarget, "SetupComplete.cmd");
         var psTarget = Path.Combine(scriptsTarget, "WinForgeSetupComplete.ps1");
@@ -157,6 +174,42 @@ catch {
         log?.Invoke($"Создан $OEM$ пакет. Установщиков: {copied.Count}. После установки Windows SetupComplete запустит их автоматически.");
         log?.Invoke("Журнал установок в целевой системе: %SystemDrive%\\WinForge\\Logs\\SetupComplete.log");
         return Task.CompletedTask;
+    }
+
+    public Task RemoveGeneratedAsync(
+        ImageWorkspace workspace,
+        Action<string>? log = null)
+    {
+        if (workspace.IsMounted)
+            throw new InvalidOperationException("Сначала сохраните WIM и размонтируйте образ перед удалением SetupComplete.");
+
+        var oemRoot = Path.Combine(workspace.IsoRootPath, "sources", "$OEM$");
+        var installerTarget = Path.Combine(oemRoot, "$1", "WinForge", "Installers");
+        var scriptsTarget = Path.Combine(oemRoot, "$", "Setup", "Scripts");
+
+        var cmdPath = Path.Combine(scriptsTarget, "SetupComplete.cmd");
+        var psPath = Path.Combine(scriptsTarget, "WinForgeSetupComplete.ps1");
+        DeleteGeneratedFileIfOwned(cmdPath);
+        DeleteGeneratedFileIfOwned(psPath);
+
+        var markerPath = Path.Combine(installerTarget, ".winforge-managed");
+        if (File.Exists(markerPath))
+        {
+            Directory.Delete(installerTarget, recursive: true);
+            log?.Invoke("Ранее добавленные WinForge установщики удалены из рабочей копии ISO.");
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private static void DeleteGeneratedFileIfOwned(string path)
+    {
+        if (!File.Exists(path))
+            return;
+
+        var firstLines = File.ReadLines(path).Take(4).ToList();
+        if (firstLines.Any(x => x.Contains("WinForge generated", StringComparison.OrdinalIgnoreCase)))
+            File.Delete(path);
     }
 
     private static void EnsureSafeToWriteGeneratedFile(string path)
