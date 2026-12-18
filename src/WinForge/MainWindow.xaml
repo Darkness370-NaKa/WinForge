@@ -320,7 +320,7 @@
                                 <DataGrid x:Name="InstallerPackagesGrid" AutoGenerateColumns="False" CanUserAddRows="False"
                                           CanUserDeleteRows="False" IsReadOnly="False" SelectionMode="Extended"
                                           HeadersVisibility="Column" GridLinesVisibility="Horizontal" MinHeight="150"
-                                          MaxHeight="270" Margin="0,8,0,0">
+                                          MaxHeight="270" Margin="0,8,0,0" CellEditEnding="InstallerPackagesGrid_CellEditEnding">
                                     <DataGrid.Columns>
                                         <DataGridCheckBoxColumn Header="Вкл." Binding="{Binding IsEnabled, UpdateSourceTrigger=PropertyChanged}" Width="48"/>
                                         <DataGridTextColumn Header="Установщик" Binding="{Binding FileName}" IsReadOnly="True" Width="2*"/>
@@ -360,7 +360,7 @@
                                 <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="12" Padding="17">
                                     <StackPanel>
                                         <TextBlock Text="ТРЕБУЕТСЯ WINDOWS ADK" FontSize="10" FontWeight="Bold" Foreground="#4F46E5"/>
-                                        <TextBlock Text="Для создания ISO используется oscdimg.exe из компонента Deployment Tools. Само обслуживание WIM выполняется встроенным DISM Windows."
+                                        <TextBlock Text="Для создания ISO используется oscdimg.exe из Windows ADK (Deployment Tools). При сборке можно добавить программы через $OEM$ и SetupComplete.cmd. Само обслуживание WIM выполняется встроенным DISM Windows."
                                                    FontSize="12" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap" LineHeight="19" Margin="0,9,0,0"/>
                                     </StackPanel>
                                 </Border>
