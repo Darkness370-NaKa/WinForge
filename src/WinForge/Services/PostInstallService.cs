@@ -21,6 +21,7 @@ exit /b %errorlevel%
 """;
 
     private const string SetupCompletePowerShell = """
+# WinForge generated SetupComplete script
 $ErrorActionPreference = 'Stop'
 $root = Join-Path $env:SystemDrive 'WinForge\Installers'
 $manifestPath = Join-Path $root 'manifest.json'
