@@ -146,12 +146,50 @@ try
     Assert(features.Single(x => x.Name == "SMB1Protocol").IsPayloadRemoved, "removed payload state must be recognized");
     Assert(features.Single(x => x.Name == "Printing-Foundation-Features").StateLabel == "Отключён", "state label must be localized");
 
+    var testIso = Path.Combine(tempRoot, "Windows-test.iso");
+    File.WriteAllText(testIso, "test iso placeholder");
+    var hyperVPlan = HyperVTestPlanner.Create(testIso, Path.Combine(tempRoot, "HyperVTests"), "test-1234");
+    Assert(hyperVPlan.Generation == 2, "Hyper-V test plans must use Generation 2");
+    Assert(hyperVPlan.MemoryStartupBytes == 4L * 1024 * 1024 * 1024, "Hyper-V test plans must request 4 GiB startup memory");
+    Assert(hyperVPlan.ProcessorCount == 2, "Hyper-V test plans must request two virtual processors");
+    Assert(hyperVPlan.VirtualDiskSizeBytes == 64L * 1024 * 1024 * 1024, "Hyper-V test plans must create a 64 GiB virtual disk");
+    Assert(hyperVPlan.SecureBootEnabled, "Hyper-V test plans must enable Secure Boot");
+    Assert(!hyperVPlan.ConnectNetwork, "Hyper-V test plans must not connect a network adapter");
+    Assert(hyperVPlan.VhdxPath.StartsWith(hyperVPlan.VmDirectory, StringComparison.OrdinalIgnoreCase), "Hyper-V VHDX must stay inside its test directory");
+
+    var nonIsoPath = Path.Combine(tempRoot, "not-an-iso.txt");
+    File.WriteAllText(nonIsoPath, "not an iso");
+    var invalidExtensionRejected = false;
+    try
+    {
+        HyperVTestPlanner.Create(nonIsoPath, Path.Combine(tempRoot, "HyperVTests"), "test-5678");
+    }
+    catch (InvalidDataException)
+    {
+        invalidExtensionRejected = true;
+    }
+    Assert(invalidExtensionRejected, "Hyper-V planner must reject non-ISO inputs");
+
+    var unsafeIdRejected = false;
+    try
+    {
+        HyperVTestPlanner.Create(testIso, Path.Combine(tempRoot, "HyperVTests"), "../outside");
+    }
+    catch (ArgumentException)
+    {
+        unsafeIdRejected = true;
+    }
+    Assert(unsafeIdRejected, "Hyper-V planner must reject path traversal in VM identifiers");
+
+    Console.WriteLine("PASS: Hyper-V VM plan defaults and offline network isolation");
+    Console.WriteLine("PASS: Hyper-V planner rejects unsafe ISO inputs and VM identifiers");
+
     Console.WriteLine("PASS: Appx manifest discovery and classification");
     Console.WriteLine("PASS: Appx dependency graph and reverse dependencies");
     Console.WriteLine("PASS: Framework/resource/system package protection");
     Console.WriteLine("PASS: DISM provisioned Appx parser");
     Console.WriteLine("PASS: DISM optional feature parser");
-    Console.WriteLine("All WinForge analyzer tests passed.");
+    Console.WriteLine("All WinForge tests passed.");
 }
 finally
 {

@@ -22,6 +22,9 @@ public partial class MainWindow : Window
     private readonly BuildPreflightService _buildPreflightService = new();
     private readonly AppxDependencyAnalyzer _appxDependencyAnalyzer = new();
     private readonly IsoVerificationService _isoVerificationService;
+    private readonly HyperVTestService _hyperVTestService;
+    private HyperVTestSession? _hyperVTestSession;
+    private string? _hyperVTestIsoPath;
     private readonly JsonSerializerOptions _jsonOptions = new() { WriteIndented = true };
 
     private List<ProvisionedAppxPackage> _provisionedAppxPackages = [];
@@ -45,10 +48,12 @@ public partial class MainWindow : Window
         _isoBuilderService = new IsoBuilderService(_commandRunner);
         _offlineRegistryService = new OfflineRegistryService(_commandRunner);
         _isoVerificationService = new IsoVerificationService(_commandRunner);
+        _hyperVTestService = new HyperVTestService(_commandRunner);
 
         InstallerPackagesGrid.ItemsSource = _profile.InstallerPackages;
         RefreshUi();
         UpdateWorkspaceUi();
+        UpdateHyperVTestUi();
         Log("WinForge запущен. Исходные образы защищены: редактирование выполняется в отдельной рабочей копии.");
     }
 
@@ -390,6 +395,9 @@ public partial class MainWindow : Window
                 await _postInstallService.RemoveGeneratedAsync(_workspace, Log);
 
             await _isoBuilderService.BuildAsync(_workspace, dialog.FileName, Log);
+            _hyperVTestIsoPath = dialog.FileName;
+            HyperVTestIsoPathText.Text = dialog.FileName;
+            UpdateHyperVTestUi();
             BuildReadinessText.Text = $"ISO создан: {dialog.FileName}";
 
             try
@@ -451,6 +459,100 @@ public partial class MainWindow : Window
             + string.Join(Environment.NewLine, lines);
     }
 
+    private void SelectHyperVTestIso_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Выберите готовый ISO для загрузочного теста Hyper-V",
+            Filter = "Образы ISO (*.iso)|*.iso",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+
+        if (dialog.ShowDialog(this) != true) return;
+        _hyperVTestIsoPath = dialog.FileName;
+        HyperVTestIsoPathText.Text = _hyperVTestIsoPath;
+        HyperVTestVmStatusText.Text = "ISO выбран. Проверьте Hyper-V и создайте отдельную тестовую VM.";
+        UpdateHyperVTestUi();
+    }
+
+    private async void CheckHyperVHost_Click(object sender, RoutedEventArgs e)
+    {
+        await RunBusyAsync(async () =>
+        {
+            var status = await _hyperVTestService.CheckHostAsync();
+            HyperVHostStatusText.Text = $"{status.Summary}{Environment.NewLine}{status.Details}";
+            Log($"Проверка Hyper-V: {status.Summary}");
+        });
+    }
+
+    private async void CreateHyperVTestVm_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(_hyperVTestIsoPath) || !File.Exists(_hyperVTestIsoPath))
+        {
+            MessageBox.Show(this, "Сначала выберите существующий ISO-файл.", "Нет ISO",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var answer = MessageBox.Show(this,
+            $"Создать новую отдельную тестовую VM для файла:\n{_hyperVTestIsoPath}\n\nПараметры: Generation 2, Secure Boot, 4 ГБ RAM, 2 vCPU, динамический VHDX до 64 ГБ. Сетевой адаптер будет удалён. VM не запускается автоматически и не удаляет другие VM. Продолжить?",
+            "Создание тестовой виртуальной машины", MessageBoxButton.YesNo, MessageBoxImage.Question);
+        if (answer != MessageBoxResult.Yes) return;
+
+        await RunBusyAsync(async () =>
+        {
+            _hyperVTestSession = await _hyperVTestService.CreateTestVmAsync(_hyperVTestIsoPath, Log);
+            HyperVTestVmStatusText.Text =
+                $"Создана: {_hyperVTestSession.VmName}{Environment.NewLine}" +
+                $"Состояние: {_hyperVTestSession.VmState}{Environment.NewLine}" +
+                $"VHDX: {_hyperVTestSession.VhdxPath}{Environment.NewLine}" +
+                "Сеть отсутствует. Нажмите «Запустить VM и открыть консоль», чтобы начать установку.";
+            UpdateHyperVTestUi();
+        });
+    }
+
+    private async void StartHyperVTestVm_Click(object sender, RoutedEventArgs e)
+    {
+        if (_hyperVTestSession is null)
+        {
+            MessageBox.Show(this, "Сначала создайте тестовую VM.", "Нет тестовой VM",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        await RunBusyAsync(async () =>
+        {
+            var summary = await _hyperVTestService.StartTestVmAsync(_hyperVTestSession, Log);
+            HyperVTestVmStatusText.Text =
+                $"{_hyperVTestSession.VmName}{Environment.NewLine}{summary}{Environment.NewLine}" +
+                $"Отчёты будут сохранены в: {_hyperVTestSession.TestDirectory}";
+            UpdateHyperVTestUi();
+        });
+    }
+
+    private async void SaveHyperVTestReport_Click(object sender, RoutedEventArgs e)
+    {
+        if (_hyperVTestSession is null)
+            return;
+
+        var verdict = (HyperVTestVerdictCombo.SelectedItem as ComboBoxItem)?.Content?.ToString()
+            ?? "Не проверено";
+
+        await RunBusyAsync(async () =>
+        {
+            var paths = await _hyperVTestService.SaveReportAsync(
+                _hyperVTestSession, verdict, HyperVTestNotesBox.Text);
+            HyperVTestVmStatusText.Text =
+                $"Отчёт сохранён. Результат: {verdict}{Environment.NewLine}" +
+                $"{paths.JsonPath}{Environment.NewLine}{paths.MarkdownPath}";
+            Log($"Отчёт Hyper-V тестирования сохранён: {paths.MarkdownPath}");
+            MessageBox.Show(this,
+                $"Отчёты JSON и Markdown сохранены в папке тестовой VM:\n{_hyperVTestSession.TestDirectory}",
+                "Отчёт сохранён", MessageBoxButton.OK, MessageBoxImage.Information);
+        });
+    }
+
     private async Task RunBusyAsync(Func<Task> operation)
     {
         if (_busy) return;
@@ -486,11 +588,25 @@ public partial class MainWindow : Window
             ApplyPersonalizationButton, ApplyTweaksButton, CommitImageButton, DiscardImageButton,
             RefreshAppxPackagesButton, RemoveAppxPackagesButton,
             RefreshOptionalFeaturesButton, EnableSelectedOptionalFeaturesButton, DisableSelectedOptionalFeaturesButton,
-            ValidateBuildButton, BuildIsoButton, VerifyIsoButton
+            ValidateBuildButton, BuildIsoButton, VerifyIsoButton,
+            CheckHyperVHostButton, SelectHyperVTestIsoButton, CreateHyperVTestVmButton,
+            StartHyperVTestVmButton, SaveHyperVTestReportButton
         };
 
         foreach (var control in controls)
             control.IsEnabled = !value;
+
+        UpdateHyperVTestUi();
+    }
+
+    private void UpdateHyperVTestUi()
+    {
+        CheckHyperVHostButton.IsEnabled = !_busy;
+        SelectHyperVTestIsoButton.IsEnabled = !_busy;
+        CreateHyperVTestVmButton.IsEnabled = !_busy &&
+            !string.IsNullOrWhiteSpace(_hyperVTestIsoPath) && File.Exists(_hyperVTestIsoPath);
+        StartHyperVTestVmButton.IsEnabled = !_busy && _hyperVTestSession is not null;
+        SaveHyperVTestReportButton.IsEnabled = !_busy && _hyperVTestSession is not null;
     }
 
     private void Log(string message)
@@ -1338,7 +1454,7 @@ public partial class MainWindow : Window
     private void About_Click(object sender, RoutedEventArgs e)
     {
         MessageBox.Show(this,
-            "WinForge 0.5.0\n\nИнструмент для подготовки собственных образов Windows.\n\nПоддерживаются WIM/ESD, рекурсивная интеграция INF-драйверов, анализ Appx-зависимостей и безопасное снятие provisioning, управление optional features, обои, шрифты, офлайн-настройки реестра, автоматическая установка EXE/MSI через $OEM$, сравнение профилей и проверка готового ISO через read-only mount и DISM.",
+            "WinForge 0.6.0\n\nИнструмент для подготовки собственных образов Windows.\n\nПоддерживаются WIM/ESD, рекурсивная интеграция INF-драйверов, анализ Appx-зависимостей и безопасное снятие provisioning, управление optional features, обои, шрифты, офлайн-настройки реестра, автоматическая установка EXE/MSI через $OEM$, сравнение профилей и проверка готового ISO через read-only mount и DISM, а также запуск ISO в изолированной Hyper-V VM с ручным отчётом.",
             "О WinForge", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 

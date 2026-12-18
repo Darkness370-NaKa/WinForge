@@ -11,5 +11,7 @@
     <Compile Include="../../src/WinForge/Services/AppxDependencyAnalyzer.cs" Link="Services/AppxDependencyAnalyzer.cs" />
     <Compile Include="../../src/WinForge/Services/ProvisionedAppxPackageParser.cs" Link="Services/ProvisionedAppxPackageParser.cs" />
     <Compile Include="../../src/WinForge/Services/WindowsOptionalFeatureParser.cs" Link="Services/WindowsOptionalFeatureParser.cs" />
+    <Compile Include="../../src/WinForge/Models/HyperVTestPlan.cs" Link="Models/HyperVTestPlan.cs" />
+    <Compile Include="../../src/WinForge/Services/HyperVTestPlanner.cs" Link="Services/HyperVTestPlanner.cs" />
   </ItemGroup>
 </Project>

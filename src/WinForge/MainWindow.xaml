@@ -442,6 +442,41 @@
                                 </WrapPanel>
                             </StackPanel>
                         </Border>
+                        <Border Style="{StaticResource CardStyle}" Margin="0,16,0,16">
+                            <StackPanel>
+                                <TextBlock Text="Реальный запуск установочного ISO в Hyper-V" FontSize="19" FontWeight="Bold"/>
+                                <TextBlock Text="Создайте отдельную тестовую VM, загрузитесь с ISO и проверьте установку Windows через консоль VMConnect. Нужны Hyper-V, включённая аппаратная виртуализация и права администратора."
+                                           FontSize="11" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" LineHeight="17" Margin="0,5,0,14"/>
+                                <TextBlock x:Name="HyperVHostStatusText" Text="Нажмите «Проверить Hyper-V», чтобы проверить службу VMMS, модуль управления и аппаратную виртуализацию."
+                                           FontSize="11" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" LineHeight="18" Margin="0,0,0,12"/>
+                                <WrapPanel>
+                                    <Button x:Name="CheckHyperVHostButton" Style="{StaticResource SecondaryButton}" Content="Проверить Hyper-V" Click="CheckHyperVHost_Click" Margin="0,0,8,8"/>
+                                    <Button x:Name="SelectHyperVTestIsoButton" Style="{StaticResource SecondaryButton}" Content="Выбрать ISO для теста" Click="SelectHyperVTestIso_Click" Margin="0,0,8,8"/>
+                                    <Button x:Name="CreateHyperVTestVmButton" Style="{StaticResource PrimaryButton}" Content="Создать тестовую VM" Click="CreateHyperVTestVm_Click" IsEnabled="False" Margin="0,0,8,8"/>
+                                    <Button x:Name="StartHyperVTestVmButton" Style="{StaticResource SecondaryButton}" Content="Запустить VM и открыть консоль" Click="StartHyperVTestVm_Click" IsEnabled="False" Margin="0,0,8,8"/>
+                                </WrapPanel>
+                                <TextBlock x:Name="HyperVTestIsoPathText" Text="ISO для тестирования не выбран" FontSize="10"
+                                           Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,2,0,10"/>
+                                <TextBlock x:Name="HyperVTestVmStatusText" Text="Тестовая VM ещё не создана." FontSize="11"
+                                           Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" LineHeight="18" Margin="0,0,0,12"/>
+                                <TextBlock Text="Результат ручной проверки" FontSize="13" FontWeight="Bold" Margin="0,0,0,6"/>
+                                <ComboBox x:Name="HyperVTestVerdictCombo" SelectedIndex="0" HorizontalAlignment="Left" MinWidth="190" Margin="0,0,0,8">
+                                    <ComboBoxItem Content="Не проверено"/>
+                                    <ComboBoxItem Content="Успешно"/>
+                                    <ComboBoxItem Content="Неудачно"/>
+                                    <ComboBoxItem Content="Заблокировано"/>
+                                </ComboBox>
+                                <TextBox x:Name="HyperVTestNotesBox" MinHeight="76" AcceptsReturn="True" TextWrapping="Wrap"
+                                         VerticalScrollBarVisibility="Auto" Padding="9"
+                                         ToolTip="Например: прошёл ли OOBE, появился ли рабочий стол, корректно ли распознаны диски и сеть."/>
+                                <Button x:Name="SaveHyperVTestReportButton" Style="{StaticResource PrimaryButton}" Content="Сохранить отчёт JSON + Markdown"
+                                        Click="SaveHyperVTestReport_Click" IsEnabled="False" HorizontalAlignment="Left" Margin="0,10,0,0"/>
+                                <Border Background="{DynamicResource AppBackground}" CornerRadius="10" Padding="12" Margin="0,12,0,0">
+                                    <TextBlock Text="Профиль VM: Generation 2 · Secure Boot · 4 ГБ RAM · 2 vCPU · динамический VHDX до 64 ГБ · сетевой адаптер отсутствует. WinForge не удаляет созданные VM и не объявляет установку успешной автоматически: оператор проверяет OOBE и рабочий стол в консоли и сам выставляет результат."
+                                               FontSize="10" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" LineHeight="17"/>
+                                </Border>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </Grid>
