@@ -315,22 +315,17 @@ public partial class MainWindow : Window
 
     private void SetCheckBox(string tag, bool value)
     {
-        var checkBox = FindCheckBox(TweaksPage, tag);
-        if (checkBox is not null) checkBox.IsChecked = value;
-    }
-
-    private static CheckBox? FindCheckBox(DependencyObject parent, string tag)
-    {
-        for (var i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(parent); i++)
+        var checkBox = tag switch
         {
-            var child = System.Windows.Media.VisualTreeHelper.GetChild(parent, i);
-            if (child is CheckBox checkBox && string.Equals(checkBox.Tag as string, tag, StringComparison.Ordinal))
-                return checkBox;
+            "DisableFirewall" => DisableFirewallBox,
+            "DisableDefender" => DisableDefenderBox,
+            "LimitDiagnostics" => LimitDiagnosticsBox,
+            "RemoveOneDrive" => RemoveOneDriveBox,
+            "DisableConsumerFeatures" => DisableConsumerFeaturesBox,
+            _ => null
+        };
 
-            var nested = FindCheckBox(child, tag);
-            if (nested is not null) return nested;
-        }
-        return null;
+        if (checkBox is not null) checkBox.IsChecked = value;
     }
 
     private int CountEnabledTweaks() =>
