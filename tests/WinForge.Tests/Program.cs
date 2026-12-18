@@ -363,6 +363,8 @@ try
     Assert(currentBuild.IsNewerThan(previousVersion), "a higher semantic version must count as an update");
     Assert(sameVersionNewBuild.IsNewerThan(currentBuild), "a different commit at the same version must count as a newer nightly build");
     Assert(!sameBuild.IsNewerThan(currentBuild), "identical version and commit must not prompt for an update");
+    Assert(currentBuild.DisplayBuild == "0.9.0 (0123456)", "build identity must display the short commit in the UI");
+    Assert(BuildIdentity.Parse("0.9.0").DisplayBuild == "0.9.0", "build identity without commit must display the semantic version only");
     Assert(!previousVersion.IsNewerThan(currentBuild), "an older semantic version must not replace a newer build");
     Assert(BuildIdentity.Parse("invalid-version", new Version(0, 9, 0)).Version == new Version(0, 9, 0),
         "invalid informational versions must safely fall back to assembly version");

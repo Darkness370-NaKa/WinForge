@@ -134,7 +134,7 @@
         <article class="feature"><div class="feature-icon">⟳</div><h3>Автообновление WinForge</h3><p>Проверка GitHub Releases, SHA-256 архива, безопасная замена portable EXE с резервной копией и автоматический перезапуск.</p></article>
       </div>
     </section>
-    <div class="notice wrap"><span>ⓘ</span><div><strong>Текущий этап разработки.</strong> Версия 0.9.0 добавляет интеграцию локальных CAB/MSU, поддержку папок checkpoint-наборов, инвентаризацию пакетов DISM и сохранение очереди обновлений в профиле проекта. Снятие Appx provisioning не удаляет приложение из уже зарегистрированных пользовательских профилей. Новый Hyper-V workflow создаёт VM без сети и открывает консоль для ручной проверки установки; автоматическое подтверждение успешной установки пока не выполняется.</div></div>
+    <div class="notice wrap"><span>ⓘ</span><div><strong>Текущий этап разработки.</strong> Текущая предварительная сборка включает интеграцию локальных CAB/MSU, поддержку папок checkpoint-наборов, инвентаризацию пакетов DISM и сохранение очереди обновлений в профиле проекта. Снятие Appx provisioning не удаляет приложение из уже зарегистрированных пользовательских профилей. Новый Hyper-V workflow создаёт VM без сети и открывает консоль для ручной проверки установки; автоматическое подтверждение успешной установки пока не выполняется.</div></div>
   </main>
   <footer class="wrap"><span>© 2026 WinForge Project · Open development</span><span>Windows 10/11 · x64 · Portable</span></footer>
   <script>
@@ -170,10 +170,16 @@
       .then(r => { if (!r.ok) throw new Error("No release yet"); return r.json(); })
       .then(release => {
         const asset = (release.assets || []).find(a => a.name === "WinForge-win-x64.zip");
-        // Keep the application version visible; "nightly" is the preview release tag.
+        const body = release.body || "";
+        const versionMatch = body.match(/^WinForge version:\\s*(\\d+\\.\\d+\\.\\d+(?:\\.\\d+)?)/mi);
+        const commitMatch = body.match(/^Commit:\\s*([0-9a-f]{7,40})/mi);
+        const buildLabel = versionMatch
+          ? versionMatch[1] + (commitMatch ? " (" + commitMatch[1].slice(0, 7) + ")" : "")
+          : release.tag_name;
+        document.getElementById("version").textContent = buildLabel;
         if (asset) {
           document.getElementById("download").href = asset.browser_download_url;
-          document.getElementById("release-note").textContent = "Последняя предварительная сборка: " + release.tag_name + " · Windows x64 · Portable ZIP";
+          document.getElementById("release-note").textContent = "Последняя предварительная сборка: " + buildLabel + " · Windows x64 · Portable ZIP";
         } else {
           document.getElementById("release-note").textContent = "Предварительный релиз найден, но portable-архив пока не прикреплён.";
         }

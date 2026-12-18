@@ -261,6 +261,7 @@ $logPath = Join-Path $logDirectory 'last-update.log'
 $backupPath = "$TargetExe.winforge-backup"
 $newPath = "$TargetExe.winforge-new"
 $backupCreated = $false
+$startedProcess = $null
 function Write-UpdateLog([string]$Message) {
     try {
         New-Item -ItemType Directory -Path $logDirectory -Force | Out-Null
@@ -302,15 +303,41 @@ try {
         throw
     }
 
-    Write-UpdateLog "Starting WinForge $NewVersion."
-    Start-Process -FilePath $TargetExe -ArgumentList '--update-complete' | Out-Null
-    Start-Sleep -Seconds 2
+    Write-UpdateLog "Starting WinForge $NewVersion and verifying startup."
+    $startedProcess = Start-Process -FilePath $TargetExe -ArgumentList '--update-complete' -PassThru
+    if ($null -eq $startedProcess) { throw 'Windows did not return the updated WinForge process.' }
+
+    # Keep the previous executable until the replacement has stayed alive through startup.
+    $startupDeadline = (Get-Date).AddSeconds(20)
+    do {
+        Start-Sleep -Milliseconds 500
+        $startedProcess.Refresh()
+        if ($startedProcess.HasExited) {
+            throw "Updated WinForge exited during startup (exit code $($startedProcess.ExitCode))."
+        }
+    } while ((Get-Date) -lt $startupDeadline)
+
+    Start-Sleep -Seconds 3
+    $startedProcess.Refresh()
+    if ($startedProcess.HasExited) {
+        throw "Updated WinForge exited immediately after startup (exit code $($startedProcess.ExitCode))."
+    }
+
     if ($backupCreated -and (Test-Path -LiteralPath $backupPath)) {
         Remove-Item -LiteralPath $backupPath -Force -ErrorAction SilentlyContinue
     }
-    Write-UpdateLog "Update to $NewVersion completed."
+    Write-UpdateLog "Update to $NewVersion completed; replacement process remained alive."
 } catch {
     Write-UpdateLog "UPDATE FAILED: $($_.Exception.Message)"
+    if ($null -ne $startedProcess) {
+        try {
+            $startedProcess.Refresh()
+            if (-not $startedProcess.HasExited) {
+                Stop-Process -Id $startedProcess.Id -Force -ErrorAction SilentlyContinue
+                Wait-Process -Id $startedProcess.Id -Timeout 10 -ErrorAction SilentlyContinue
+            }
+        } catch { }
+    }
     if ($backupCreated -and (Test-Path -LiteralPath $backupPath)) {
         try {
             if (Test-Path -LiteralPath $TargetExe) { Remove-Item -LiteralPath $TargetExe -Force }
