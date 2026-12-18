@@ -250,11 +250,11 @@
                                     <TextBlock Text="Важно: сейчас эти переключатели только сохраняются в проекте. Они не отключают защиту текущего компьютера и пока не изменяют ISO."
                                                Foreground="#805A16" FontSize="11" TextWrapping="Wrap" LineHeight="17"/>
                                 </Border>
-                                <CheckBox Content="Отключить брандмауэр Windows в целевом образе" Tag="DisableFirewall" Checked="Setting_Changed" Unchecked="Setting_Changed"/>
-                                <CheckBox Content="Отключить Microsoft Defender в целевом образе" Tag="DisableDefender" Checked="Setting_Changed" Unchecked="Setting_Changed"/>
-                                <CheckBox Content="Ограничить диагностические данные" Tag="LimitDiagnostics" Checked="Setting_Changed" Unchecked="Setting_Changed"/>
-                                <CheckBox Content="Удалить OneDrive из целевого образа" Tag="RemoveOneDrive" Checked="Setting_Changed" Unchecked="Setting_Changed"/>
-                                <CheckBox Content="Отключить потребительские рекомендации" Tag="DisableConsumerFeatures" Checked="Setting_Changed" Unchecked="Setting_Changed"/>
+                                <CheckBox x:Name="DisableFirewallBox" Content="Отключить брандмауэр Windows в целевом образе" Tag="DisableFirewall" Checked="Setting_Changed" Unchecked="Setting_Changed"/>
+                                <CheckBox x:Name="DisableDefenderBox" Content="Отключить Microsoft Defender в целевом образе" Tag="DisableDefender" Checked="Setting_Changed" Unchecked="Setting_Changed"/>
+                                <CheckBox x:Name="LimitDiagnosticsBox" Content="Ограничить диагностические данные" Tag="LimitDiagnostics" Checked="Setting_Changed" Unchecked="Setting_Changed"/>
+                                <CheckBox x:Name="RemoveOneDriveBox" Content="Удалить OneDrive из целевого образа" Tag="RemoveOneDrive" Checked="Setting_Changed" Unchecked="Setting_Changed"/>
+                                <CheckBox x:Name="DisableConsumerFeaturesBox" Content="Отключить потребительские рекомендации" Tag="DisableConsumerFeatures" Checked="Setting_Changed" Unchecked="Setting_Changed"/>
                             </StackPanel>
                         </Border>
                         <Border Style="{StaticResource CardStyle}">
