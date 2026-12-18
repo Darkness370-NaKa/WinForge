@@ -42,8 +42,6 @@ public sealed class BuildPreflightService
         var oscdimg = FindOscdimg();
         if (oscdimg is null)
             Error("Не найден oscdimg.exe. Установите Windows ADK → Deployment Tools или задайте WINFORGE_OSCDIMG.");
-        else
-            issues.Add(new BuildValidationIssue($"Найден oscdimg: {oscdimg}", false));
 
         var enabledInstallers = installers.Where(x => x.IsEnabled).ToList();
         foreach (var installer in enabledInstallers)
