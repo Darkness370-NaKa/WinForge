@@ -15,18 +15,19 @@ public sealed class ImageCustomizationService(DismService dismService, CommandRu
         EnsureMounted(workspace);
         DismService.EnsureAdministrator();
 
-        var drivers = infFiles.Where(File.Exists)
-            .Where(x => string.Equals(Path.GetExtension(x), ".inf", StringComparison.OrdinalIgnoreCase))
+        var drivers = infFiles
+            .Where(path => Directory.Exists(path) ||
+                (File.Exists(path) && string.Equals(Path.GetExtension(path), ".inf", StringComparison.OrdinalIgnoreCase)))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
 
         if (drivers.Count == 0)
-            throw new InvalidOperationException("В проекте нет доступных INF-драйверов.");
+            throw new InvalidOperationException("В проекте нет доступных INF-файлов или папок драйверов.");
 
-        foreach (var driver in drivers)
-            await dismService.AddDriverAsync(workspace.MountPath, driver, log, cancellationToken);
+        foreach (var driverSource in drivers)
+            await dismService.AddDriverAsync(workspace.MountPath, driverSource, log, cancellationToken);
 
-        log?.Invoke($"Готово: обработано драйверов — {drivers.Count}.");
+        log?.Invoke($"Готово: обработано источников драйверов — {drivers.Count}.");
     }
 
     public async Task ApplyPersonalizationAsync(
