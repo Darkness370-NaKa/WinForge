@@ -3,19 +3,42 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Win32;
+using WinForge.Models;
+using WinForge.Services;
 
 namespace WinForge;
 
 public partial class MainWindow : Window
 {
     private readonly ProjectProfile _profile = new();
-    private string? _projectFilePath;
+    private readonly CommandRunner _commandRunner = new();
+    private readonly DismService _dismService;
+    private readonly IsoService _isoService;
+    private readonly ImageWorkspaceService _workspaceService;
+    private readonly ImageCustomizationService _customizationService;
+    private readonly IsoBuilderService _isoBuilderService;
     private readonly JsonSerializerOptions _jsonOptions = new() { WriteIndented = true };
+
+    private string? _projectFilePath;
+    private string? _sourceInstallImagePath;
+    private List<WindowsImageInfo> _availableImages = [];
+    private ImageWorkspace? _workspace;
+    private bool _busy;
+    private bool _isRefreshing;
 
     public MainWindow()
     {
         InitializeComponent();
+
+        _dismService = new DismService(_commandRunner);
+        _isoService = new IsoService(_commandRunner);
+        _workspaceService = new ImageWorkspaceService(_isoService, _dismService);
+        _customizationService = new ImageCustomizationService(_dismService, _commandRunner);
+        _isoBuilderService = new IsoBuilderService(_commandRunner);
+
         RefreshUi();
+        UpdateWorkspaceUi();
+        Log("WinForge запущен. Исходные образы защищены: редактирование выполняется в отдельной рабочей копии.");
     }
 
     private void ShowPage(string page, string title, string subtitle, Button activeButton)
@@ -55,7 +78,7 @@ public partial class MainWindow : Window
         ShowPage("dashboard", "Обзор", "Подготовим основу вашей Windows-сборки", NavDashboard);
 
     private void NavIso_Click(object sender, RoutedEventArgs e) =>
-        ShowPage("iso", "ISO и образы", "Выберите исходный установочный образ Windows", NavIso);
+        ShowPage("iso", "ISO и образы", "Просмотр редакций, обслуживание WIM и интеграция драйверов", NavIso);
 
     private void NavPersonalization_Click(object sender, RoutedEventArgs e) =>
         ShowPage("personalization", "Персонализация", "Обои, шрифты и визуальный стиль будущей системы", NavPersonalization);
@@ -67,10 +90,17 @@ public partial class MainWindow : Window
         ShowPage("apps", "Программы и драйверы", "Подготовьте набор программ и драйверов", NavApps);
 
     private void NavBuild_Click(object sender, RoutedEventArgs e) =>
-        ShowPage("build", "Сборка ISO", "Проверка проекта и создание загрузочного образа", NavBuild);
+        ShowPage("build", "Сборка ISO", "Создание финального установочного образа", NavBuild);
 
     private void OpenIso_Click(object sender, RoutedEventArgs e)
     {
+        if (_workspace?.IsMounted == true)
+        {
+            MessageBox.Show(this, "Сначала сохраните или отмените текущее монтирование WIM.",
+                "Образ занят", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
         var dialog = new OpenFileDialog
         {
             Title = "Выберите ISO-образ Windows",
@@ -83,17 +113,317 @@ public partial class MainWindow : Window
 
         var file = new FileInfo(dialog.FileName);
         _profile.SourceIso = file.FullName;
+        _sourceInstallImagePath = null;
+        _availableImages.Clear();
+        AvailableImagesComboBox.ItemsSource = null;
+        ImageScanInfoText.Text = "ISO выбран. Нажмите «Прочитать редакции».";
         IsoInfoText.Text = $"Размер: {FormatBytes(file.Length)}";
         RefreshUi();
         SaveIfProjectHasPath();
+        Log($"Выбран исходный ISO: {file.FullName}");
     }
 
     private void ClearIso_Click(object sender, RoutedEventArgs e)
     {
+        if (_workspace?.IsMounted == true)
+        {
+            MessageBox.Show(this, "Нельзя очистить ISO, пока WIM смонтирован.",
+                "Образ занят", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
         _profile.SourceIso = null;
+        _sourceInstallImagePath = null;
+        _availableImages.Clear();
+        AvailableImagesComboBox.ItemsSource = null;
         IsoInfoText.Text = "Поддерживается выбор ISO-файлов Windows.";
+        ImageScanInfoText.Text = "Сначала выберите ISO и прочитайте список редакций.";
         RefreshUi();
         SaveIfProjectHasPath();
+    }
+
+    private async void ScanIso_Click(object sender, RoutedEventArgs e)
+    {
+        await RunBusyAsync(async () =>
+        {
+            if (string.IsNullOrWhiteSpace(_profile.SourceIso) || !File.Exists(_profile.SourceIso))
+                throw new InvalidOperationException("Сначала выберите существующий ISO-файл.");
+
+            DismService.EnsureAdministrator();
+            Log("Подключаем ISO для чтения списка редакций...");
+            var drive = await _isoService.MountIsoAsync(_profile.SourceIso);
+
+            try
+            {
+                _sourceInstallImagePath = IsoService.FindInstallImage(drive);
+                Log($"Найден образ: {Path.GetFileName(_sourceInstallImagePath)}");
+                var images = await _dismService.GetImageInfoAsync(_sourceInstallImagePath);
+
+                _availableImages = images.ToList();
+                AvailableImagesComboBox.ItemsSource = _availableImages;
+                AvailableImagesComboBox.SelectedIndex = 0;
+                ImageScanInfoText.Text = $"Найдено редакций: {_availableImages.Count}. Выберите нужную редакцию и подготовьте рабочую копию.";
+                IsoInfoText.Text = $"Образ установки: {Path.GetFileName(_sourceInstallImagePath)} · редакций: {_availableImages.Count}";
+                Log($"DISM прочитал редакции: {_availableImages.Count}");
+            }
+            finally
+            {
+                await _isoService.DismountIsoAsync(_profile.SourceIso);
+                Log("ISO отключён после чтения сведений.");
+            }
+        });
+    }
+
+    private async void PrepareWorkspace_Click(object sender, RoutedEventArgs e)
+    {
+        await RunBusyAsync(async () =>
+        {
+            if (string.IsNullOrWhiteSpace(_profile.SourceIso))
+                throw new InvalidOperationException("Сначала выберите ISO-файл.");
+            if (!File.Exists(_profile.SourceIso))
+                throw new FileNotFoundException("Исходный ISO не найден.", _profile.SourceIso);
+            if (AvailableImagesComboBox.SelectedItem is not WindowsImageInfo selected)
+                throw new InvalidOperationException("Сначала прочитайте редакции ISO и выберите одну из них.");
+
+            DismService.EnsureAdministrator();
+            if (_workspace?.IsMounted == true)
+                throw new InvalidOperationException("Другой образ уже смонтирован. Сначала сохраните или отмените его.");
+
+            _workspace = await _workspaceService.PrepareAndMountAsync(
+                _profile.SourceIso, selected, Log);
+
+            _profile.WorkspacePath = _workspace.RootPath;
+            _profile.WorkspaceImageName = _workspace.SelectedImageName;
+            _profile.WorkspaceImageIndex = _workspace.MountIndex;
+            SaveIfProjectHasPath();
+            UpdateWorkspaceUi();
+            Log("Рабочий образ готов к обслуживанию.");
+        });
+    }
+
+    private async void ApplyDrivers_Click(object sender, RoutedEventArgs e)
+    {
+        if (_workspace?.IsMounted != true)
+        {
+            MessageBox.Show(this, "Сначала подготовьте и смонтируйте рабочий образ.",
+                "Нет смонтированного образа", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        if (_profile.Drivers.Count == 0)
+        {
+            MessageBox.Show(this, "Сначала добавьте INF-драйверы в разделе «Программы и драйверы».",
+                "Нет драйверов", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var answer = MessageBox.Show(this,
+            $"Интегрировать в выбранный образ {_profile.Drivers.Count} INF-драйвер(ов)?\n\nИзменения попадут в рабочий WIM и сохранятся только после нажатия «Сохранить WIM».",
+            "Подтвердите интеграцию драйверов", MessageBoxButton.YesNo, MessageBoxImage.Question);
+        if (answer != MessageBoxResult.Yes) return;
+
+        await RunBusyAsync(async () =>
+        {
+            await _customizationService.AddDriversAsync(_workspace, _profile.Drivers, Log);
+            Log("Интеграция драйверов завершена.");
+        });
+    }
+
+    private async void ApplyPersonalization_Click(object sender, RoutedEventArgs e)
+    {
+        if (_workspace?.IsMounted != true)
+        {
+            MessageBox.Show(this, "Сначала подготовьте и смонтируйте рабочий образ.",
+                "Нет смонтированного образа", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var hasWallpaper = !string.IsNullOrWhiteSpace(_profile.Wallpaper);
+        if (!hasWallpaper && _profile.Fonts.Count == 0)
+        {
+            MessageBox.Show(this, "Добавьте обои или шрифты в разделе «Персонализация».",
+                "Нет файлов оформления", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var answer = MessageBox.Show(this,
+            "Скопировать обои и шрифты в смонтированный образ Windows и зарегистрировать их в офлайн-реестре?\n\nБудет изменена только рабочая копия образа.",
+            "Подтвердите персонализацию", MessageBoxButton.YesNo, MessageBoxImage.Question);
+        if (answer != MessageBoxResult.Yes) return;
+
+        await RunBusyAsync(async () =>
+        {
+            await _customizationService.ApplyPersonalizationAsync(
+                _workspace, _profile.Wallpaper, _profile.Fonts, Log);
+            Log("Персонализация добавлена в рабочий образ.");
+        });
+    }
+
+    private async void CommitImage_Click(object sender, RoutedEventArgs e)
+    {
+        if (_workspace?.IsMounted != true)
+        {
+            MessageBox.Show(this, "Сейчас нет смонтированного WIM для сохранения.",
+                "Нет активного образа", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var answer = MessageBox.Show(this,
+            "Сохранить все изменения в рабочий install.wim и размонтировать образ?\n\nПосле сохранения отменить изменения этой сессии будет нельзя.",
+            "Сохранить изменения WIM", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+        if (answer != MessageBoxResult.Yes) return;
+
+        await RunBusyAsync(async () =>
+        {
+            await _dismService.UnmountImageAsync(_workspace.MountPath, commit: true, log: Log);
+            _workspace.IsMounted = false;
+            SaveIfProjectHasPath();
+            UpdateWorkspaceUi();
+            Log("WIM сохранён. Теперь можно создать установочный ISO.");
+        });
+    }
+
+    private async void DiscardImage_Click(object sender, RoutedEventArgs e)
+    {
+        if (_workspace?.IsMounted != true)
+        {
+            MessageBox.Show(this, "Сейчас нет смонтированного WIM.",
+                "Нет активного образа", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var answer = MessageBox.Show(this,
+            "Отменить все изменения текущего монтирования?\n\nДрайверы, обои и шрифты, добавленные с момента последнего сохранения WIM, будут потеряны.",
+            "Отменить изменения", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+        if (answer != MessageBoxResult.Yes) return;
+
+        await RunBusyAsync(async () =>
+        {
+            await _dismService.UnmountImageAsync(_workspace.MountPath, commit: false, log: Log);
+            _workspace.IsMounted = false;
+            UpdateWorkspaceUi();
+            Log("Текущие несохранённые изменения WIM отменены.");
+        });
+    }
+
+    private async void BuildIso_Click(object sender, RoutedEventArgs e)
+    {
+        if (_workspace is null)
+        {
+            MessageBox.Show(this, "Сначала подготовьте рабочую копию образа.",
+                "Нет рабочего проекта", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var dialog = new SaveFileDialog
+        {
+            Title = "Сохранить готовый ISO",
+            Filter = "Образ ISO (*.iso)|*.iso",
+            FileName = "WinForge-Windows.iso",
+            DefaultExt = ".iso",
+            AddExtension = true
+        };
+
+        if (dialog.ShowDialog(this) != true) return;
+
+        await RunBusyAsync(async () =>
+        {
+            await _isoBuilderService.BuildAsync(_workspace, dialog.FileName, Log);
+            BuildReadinessText.Text = $"Готово: {dialog.FileName}";
+            MessageBox.Show(this, $"Загрузочный ISO создан:\n{dialog.FileName}",
+                "Сборка завершена", MessageBoxButton.OK, MessageBoxImage.Information);
+        });
+    }
+
+    private async Task RunBusyAsync(Func<Task> operation)
+    {
+        if (_busy) return;
+        SetBusy(true);
+
+        try
+        {
+            await operation();
+        }
+        catch (OperationCanceledException)
+        {
+            Log("Операция отменена.");
+        }
+        catch (Exception ex)
+        {
+            Log($"ОШИБКА: {ex.Message}");
+            MessageBox.Show(this, ex.Message, "WinForge — ошибка операции",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            SetBusy(false);
+            UpdateWorkspaceUi();
+        }
+    }
+
+    private void SetBusy(bool value)
+    {
+        _busy = value;
+        var controls = new Button[]
+        {
+            ScanIsoButton, PrepareWorkspaceButton, ApplyDriversButton,
+            ApplyPersonalizationButton, CommitImageButton, DiscardImageButton, BuildIsoButton
+        };
+
+        foreach (var control in controls)
+            control.IsEnabled = !value;
+    }
+
+    private void Log(string message)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.Invoke(() => Log(message));
+            return;
+        }
+
+        var line = $"[{DateTime.Now:HH:mm:ss}] {message}";
+        OperationLogList.Items.Insert(0, line);
+        while (OperationLogList.Items.Count > 250)
+            OperationLogList.Items.RemoveAt(OperationLogList.Items.Count - 1);
+    }
+
+    private void UpdateWorkspaceUi()
+    {
+        if (_workspace is null)
+        {
+            ImageWorkspaceStatusText.Text = "Рабочий образ пока не подготовлен.";
+            ImageWorkspacePathText.Text = "Папка проекта появится после монтирования.";
+            BuildReadinessText.Text = "Выберите ISO, прочитайте редакции, создайте рабочую копию и сохраните WIM.";
+            ApplyDriversButton.IsEnabled = false;
+            ApplyPersonalizationButton.IsEnabled = false;
+            CommitImageButton.IsEnabled = false;
+            DiscardImageButton.IsEnabled = false;
+            BuildIsoButton.IsEnabled = false;
+            return;
+        }
+
+        ImageWorkspacePathText.Text = _workspace.RootPath;
+        if (_workspace.IsMounted)
+        {
+            ImageWorkspaceStatusText.Text = $"Смонтирован: {_workspace.SelectedImageName}";
+            BuildReadinessText.Text = "Образ сейчас смонтирован. Сохраните или отмените изменения перед созданием ISO.";
+            ApplyDriversButton.IsEnabled = !_busy;
+            ApplyPersonalizationButton.IsEnabled = !_busy;
+            CommitImageButton.IsEnabled = !_busy;
+            DiscardImageButton.IsEnabled = !_busy;
+            BuildIsoButton.IsEnabled = false;
+        }
+        else
+        {
+            ImageWorkspaceStatusText.Text = $"WIM готов к сборке: {_workspace.SelectedImageName}";
+            BuildReadinessText.Text = "Рабочий WIM сохранён. Установите Windows ADK (Deployment Tools), если oscdimg.exe ещё не установлен, и создайте ISO.";
+            ApplyDriversButton.IsEnabled = false;
+            ApplyPersonalizationButton.IsEnabled = false;
+            CommitImageButton.IsEnabled = false;
+            DiscardImageButton.IsEnabled = false;
+            BuildIsoButton.IsEnabled = !_busy;
+        }
     }
 
     private void ChooseWallpaper_Click(object sender, RoutedEventArgs e)
@@ -167,7 +497,8 @@ public partial class MainWindow : Window
 
     private void Setting_Changed(object sender, RoutedEventArgs e)
     {
-        if (sender is not CheckBox checkBox || checkBox.Tag is not string key) return;
+        if (_isRefreshing || sender is not CheckBox checkBox || checkBox.Tag is not string key)
+            return;
 
         var value = checkBox.IsChecked == true;
         switch (key)
@@ -181,6 +512,17 @@ public partial class MainWindow : Window
 
         RefreshUi();
         SaveIfProjectHasPath();
+    }
+
+    private void SaveProject_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(_projectFilePath))
+        {
+            CreateProject_Click(sender, e);
+            return;
+        }
+
+        SaveProjectToDisk();
     }
 
     private void CreateProject_Click(object sender, RoutedEventArgs e)
@@ -197,17 +539,6 @@ public partial class MainWindow : Window
         if (dialog.ShowDialog(this) != true) return;
         _projectFilePath = dialog.FileName;
         _profile.Name = Path.GetFileNameWithoutExtension(Path.GetFileNameWithoutExtension(dialog.FileName));
-        SaveProjectToDisk();
-    }
-
-    private void SaveProject_Click(object sender, RoutedEventArgs e)
-    {
-        if (string.IsNullOrWhiteSpace(_projectFilePath))
-        {
-            CreateProject_Click(sender, e);
-            return;
-        }
-
         SaveProjectToDisk();
     }
 
@@ -235,7 +566,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OpenProject_Click(object sender, RoutedEventArgs e)
+    private async void OpenProject_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFileDialog
         {
@@ -250,11 +581,37 @@ public partial class MainWindow : Window
         {
             var json = File.ReadAllText(dialog.FileName);
             var loaded = JsonSerializer.Deserialize<ProjectProfile>(json);
-            if (loaded is null) throw new InvalidDataException("Файл проекта пуст или имеет неверный формат.");
+            if (loaded is null)
+                throw new InvalidDataException("Файл проекта пуст или имеет неверный формат.");
 
             CopyProfile(loaded);
             _projectFilePath = dialog.FileName;
+            _workspace = null;
+
+            if (!string.IsNullOrWhiteSpace(_profile.WorkspacePath) && Directory.Exists(_profile.WorkspacePath))
+            {
+                try
+                {
+                    _workspace = _workspaceService.Reopen(
+                        _profile.WorkspacePath,
+                        _profile.SourceIso ?? "",
+                        _profile.WorkspaceImageName ?? "Windows image",
+                        _profile.WorkspaceImageIndex ?? 1);
+
+                    _workspace.IsMounted = await _dismService.IsImageMountedAsync(_workspace.MountPath);
+                    Log(_workspace.IsMounted
+                        ? "Восстановлено подключение к ранее смонтированному WIM."
+                        : "Найдена сохранённая рабочая папка WIM.");
+                }
+                catch (Exception ex)
+                {
+                    Log($"Рабочую папку проекта восстановить не удалось: {ex.Message}");
+                    _workspace = null;
+                }
+            }
+
             RefreshUi();
+            UpdateWorkspaceUi();
             MessageBox.Show(this, "Проект открыт.", "WinForge",
                 MessageBoxButton.OK, MessageBoxImage.Information);
         }
@@ -270,62 +627,58 @@ public partial class MainWindow : Window
         _profile.Name = source.Name;
         _profile.SourceIso = source.SourceIso;
         _profile.Wallpaper = source.Wallpaper;
-        _profile.Fonts = source.Fonts ?? new();
-        _profile.Installers = source.Installers ?? new();
-        _profile.Drivers = source.Drivers ?? new();
+        _profile.Fonts = source.Fonts ?? [];
+        _profile.Installers = source.Installers ?? [];
+        _profile.Drivers = source.Drivers ?? [];
         _profile.DisableFirewall = source.DisableFirewall;
         _profile.DisableDefender = source.DisableDefender;
         _profile.LimitDiagnostics = source.LimitDiagnostics;
         _profile.RemoveOneDrive = source.RemoveOneDrive;
         _profile.DisableConsumerFeatures = source.DisableConsumerFeatures;
+        _profile.WorkspacePath = source.WorkspacePath;
+        _profile.WorkspaceImageName = source.WorkspaceImageName;
+        _profile.WorkspaceImageIndex = source.WorkspaceImageIndex;
         _profile.LastSavedUtc = source.LastSavedUtc;
     }
 
     private void RefreshUi()
     {
-        var isoName = string.IsNullOrWhiteSpace(_profile.SourceIso)
-            ? "Не выбран"
-            : Path.GetFileName(_profile.SourceIso);
-
-        DashboardIsoStatus.Text = isoName;
-        IsoPathText.Text = _profile.SourceIso ?? "Файл ещё не выбран";
-        WallpaperPathText.Text = _profile.Wallpaper ?? "Обои не выбраны";
-
-        FontsListText.Text = _profile.Fonts.Count == 0
-            ? "Пока нет добавленных шрифтов"
-            : string.Join(Environment.NewLine, _profile.Fonts.Select(Path.GetFileName));
-
-        InstallersListText.Text = _profile.Installers.Count == 0
-            ? "Установщики ещё не добавлены"
-            : string.Join(Environment.NewLine, _profile.Installers.Select(Path.GetFileName));
-
-        DriversListText.Text = _profile.Drivers.Count == 0
-            ? "Драйверы ещё не добавлены"
-            : string.Join(Environment.NewLine, _profile.Drivers.Select(Path.GetFileName));
-
-        DashboardAssetsCount.Text = $"{_profile.Fonts.Count + (_profile.Wallpaper is null ? 0 : 1)} файлов";
-        DashboardTweaksCount.Text = $"{CountEnabledTweaks()} включено";
-
-        SetCheckBox("DisableFirewall", _profile.DisableFirewall);
-        SetCheckBox("DisableDefender", _profile.DisableDefender);
-        SetCheckBox("LimitDiagnostics", _profile.LimitDiagnostics);
-        SetCheckBox("RemoveOneDrive", _profile.RemoveOneDrive);
-        SetCheckBox("DisableConsumerFeatures", _profile.DisableConsumerFeatures);
-    }
-
-    private void SetCheckBox(string tag, bool value)
-    {
-        var checkBox = tag switch
+        _isRefreshing = true;
+        try
         {
-            "DisableFirewall" => DisableFirewallBox,
-            "DisableDefender" => DisableDefenderBox,
-            "LimitDiagnostics" => LimitDiagnosticsBox,
-            "RemoveOneDrive" => RemoveOneDriveBox,
-            "DisableConsumerFeatures" => DisableConsumerFeaturesBox,
-            _ => null
-        };
+            var isoName = string.IsNullOrWhiteSpace(_profile.SourceIso)
+                ? "Не выбран"
+                : Path.GetFileName(_profile.SourceIso);
 
-        if (checkBox is not null) checkBox.IsChecked = value;
+            DashboardIsoStatus.Text = isoName;
+            IsoPathText.Text = _profile.SourceIso ?? "Файл ещё не выбран";
+            WallpaperPathText.Text = _profile.Wallpaper ?? "Обои не выбраны";
+
+            FontsListText.Text = _profile.Fonts.Count == 0
+                ? "Пока нет добавленных шрифтов"
+                : string.Join(Environment.NewLine, _profile.Fonts.Select(Path.GetFileName));
+
+            InstallersListText.Text = _profile.Installers.Count == 0
+                ? "Установщики ещё не добавлены"
+                : string.Join(Environment.NewLine, _profile.Installers.Select(Path.GetFileName));
+
+            DriversListText.Text = _profile.Drivers.Count == 0
+                ? "Драйверы ещё не добавлены"
+                : string.Join(Environment.NewLine, _profile.Drivers.Select(Path.GetFileName));
+
+            DashboardAssetsCount.Text = $"{_profile.Fonts.Count + (_profile.Wallpaper is null ? 0 : 1)} файлов";
+            DashboardTweaksCount.Text = $"{CountEnabledTweaks()} включено";
+
+            DisableFirewallBox.IsChecked = _profile.DisableFirewall;
+            DisableDefenderBox.IsChecked = _profile.DisableDefender;
+            LimitDiagnosticsBox.IsChecked = _profile.LimitDiagnostics;
+            RemoveOneDriveBox.IsChecked = _profile.RemoveOneDrive;
+            DisableConsumerFeaturesBox.IsChecked = _profile.DisableConsumerFeatures;
+        }
+        finally
+        {
+            _isRefreshing = false;
+        }
     }
 
     private int CountEnabledTweaks() =>
@@ -348,8 +701,20 @@ public partial class MainWindow : Window
     private void About_Click(object sender, RoutedEventArgs e)
     {
         MessageBox.Show(this,
-            "WinForge 0.1.0\n\nРабочее пространство для создания профилей кастомизации Windows.\n\nНа этой стадии файлы и параметры сохраняются в проект, но исходный ISO и текущая система не изменяются.",
+            "WinForge 0.2.0\n\nИнструмент для подготовки собственных образов Windows.\n\nПоддерживаются чтение редакций WIM/ESD, подготовка рабочей копии ISO, монтирование и обслуживание WIM, интеграция INF-драйверов, обоев и шрифтов, а также создание загрузочного ISO при наличии Windows ADK.",
             "О WinForge", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    private void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        if (_workspace?.IsMounted != true)
+            return;
+
+        var answer = MessageBox.Show(this,
+            "Сейчас смонтирован WIM. Если закрыть WinForge, образ останется смонтированным в DISM. Его можно восстановить, снова открыв проект, но безопаснее сначала сохранить или отменить изменения. Всё равно закрыть?",
+            "WIM ещё смонтирован", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+
+        e.Cancel = answer != MessageBoxResult.Yes;
     }
 }
 
@@ -358,9 +723,12 @@ public sealed class ProjectProfile
     public string Name { get; set; } = "Новый проект";
     public string? SourceIso { get; set; }
     public string? Wallpaper { get; set; }
-    public List<string> Fonts { get; set; } = new();
-    public List<string> Installers { get; set; } = new();
-    public List<string> Drivers { get; set; } = new();
+    public List<string> Fonts { get; set; } = [];
+    public List<string> Installers { get; set; } = [];
+    public List<string> Drivers { get; set; } = [];
+    public string? WorkspacePath { get; set; }
+    public string? WorkspaceImageName { get; set; }
+    public int? WorkspaceImageIndex { get; set; }
     public bool DisableFirewall { get; set; }
     public bool DisableDefender { get; set; }
     public bool LimitDiagnostics { get; set; }
