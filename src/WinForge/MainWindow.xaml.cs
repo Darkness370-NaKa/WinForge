@@ -828,7 +828,7 @@ public partial class MainWindow : Window
     private void About_Click(object sender, RoutedEventArgs e)
     {
         MessageBox.Show(this,
-            "WinForge 0.2.0\n\nИнструмент для подготовки собственных образов Windows.\n\nПоддерживаются чтение редакций WIM/ESD, подготовка рабочей копии ISO, монтирование и обслуживание WIM, интеграция INF-драйверов, обоев и шрифтов, а также создание загрузочного ISO при наличии Windows ADK.",
+            "WinForge 0.3.0\n\nИнструмент для подготовки собственных образов Windows.\n\nПоддерживаются обслуживание WIM/ESD, INF-драйверы, обои, шрифты, офлайн-настройки реестра, автоматическая установка EXE/MSI через $OEM$ SetupComplete и создание загрузочного ISO при наличии Windows ADK.",
             "О WinForge", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
